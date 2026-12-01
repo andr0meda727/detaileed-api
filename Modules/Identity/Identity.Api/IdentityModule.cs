@@ -100,6 +100,8 @@ public static class IdentityModule
         services.AddAuthorization(options =>
         {
             options.AddPolicy(OwnerOnlyPolicy, policy => policy.RequireClaim(ClaimTypes.Role, Roles.Owner.ToString()));
+            options.AddPolicy(Policies.OwnerOrManager, policy =>
+                policy.RequireClaim(ClaimTypes.Role, Roles.Owner.ToString(), Roles.Manager.ToString()));
         });
     }
 }

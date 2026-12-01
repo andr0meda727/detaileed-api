@@ -5,6 +5,7 @@ using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Notifications.Contracts;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 using Shared.Kernel.Results;
 using Shared.Kernel.Tenancy;
@@ -22,6 +23,7 @@ public class ReportsController : ControllerBase
     /// it arrives by email to the signed-in user.
     /// </summary>
     [HttpPost("bookings")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> GenerateBookingsReport(
         BookingsReportRequest request, [FromServices] ITenantContext tenant, [FromServices] IStudioDirectory studios,
         [FromServices] IPublishEndpoint bus, [FromServices] IValidator<BookingsReportRequest> validator,
