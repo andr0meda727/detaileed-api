@@ -28,7 +28,7 @@ public class BaysController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<BayDto>> Create(
         BayRequest request, CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ public class BaysController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<BayDto>> Rename(
         Guid id, BayRequest request, CancellationToken cancellationToken)
     {
@@ -51,7 +51,7 @@ public class BaysController(ISender sender) : ControllerBase
     /// Takes the bay out of planning; past bookings keep it.
     /// </summary>
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> Deactivate(
         Guid id, CancellationToken cancellationToken)
     {

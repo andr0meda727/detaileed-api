@@ -7,6 +7,7 @@ using Inventory.Application.Categories.UpdateCategory;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 
 namespace Inventory.Api.Controllers;
@@ -31,6 +32,7 @@ public class InventoryCategoriesController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<CategoryResponseDto>> Create(
         [FromBody] CategoryCreateDto request, CancellationToken cancellationToken)
     {
@@ -40,6 +42,7 @@ public class InventoryCategoriesController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<CategoryResponseDto>> Update(
         Guid id, CategoryCreateDto request, CancellationToken cancellationToken)
     {
@@ -49,6 +52,7 @@ public class InventoryCategoriesController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new DeleteCategoryCommand(id), cancellationToken);
