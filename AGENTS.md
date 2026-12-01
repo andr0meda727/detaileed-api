@@ -80,7 +80,8 @@ chore(db): log EF's SQL commands only at Warning
   - `Shared.Application` has the EF query helpers, e.g. `ToPagedResponseAsync`, `IOutbox`, and the mediator's
     pipeline behaviors (`LoggingBehavior`, `ValidationBehavior`).
   - `Shared.Infrastructure` has `TenantDbContext`, `TenantContext`, and messaging: `AddMessaging` (MassTransit on the PostgreSQL transport) and the per-module outbox (`AddOutbox<TContext>()`, `OutboxDispatcher`).
-  - `Shared.Api` has `ToProblem(Error)`, the policy names `Policies.OwnerOnly`, `RateLimits.Public` (per IP) and
+  - `Shared.Api` has `ToProblem(Error)`, the policy names `Policies.OwnerOnly` and `Policies.OwnerOrManager`
+    (what each role may do: `docs/roles.md`), `RateLimits.Public` (per IP) and
     `RateLimits.Chat` (per signed-in user) that any module may require, `[AllowWithoutStudio]`, and `HubRoutes.Prefix`
     (`/hubs`, where every SignalR hub is mapped).
 - `Modules/<Name>/{Contracts, Domain, Application, Infrastructure, Api}`: the target shape. Inventory, CRM, Scheduling and Identity are the reference implementations; Notifications has no Domain/Application (it stores nothing).

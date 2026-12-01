@@ -17,7 +17,8 @@ read that first. In Development the live OpenAPI schema is at `/openapi/v1.json`
   a studio the user isn't in: 403 `STUDIO_ACCESS_DENIED`; a token without a profile row: 401 `USER_PROFILE_NOT_FOUND`.
   `/api/me/*`, `/api/public/*`, `/api/studios/my`, `POST /api/studios` and invitations never need it.
 - **Who may call** (column "Auth" below): `public` = no login; `user` = any signed-in account (no studio);
-  `staff` = any member of the current studio; `owner` = the studio's owner (others get 403).
+  `staff` = any member of the current studio; `manager` = the owner or a manager; `owner` = the studio's owner
+  (others get 403). What each role is for: [roles.md](roles.md).
 - **Errors** are `application/problem+json` with `status`, `detail` (mostly Polish and fit to show, though a few older ones are English) and `code` (switch on it).
   Validation failures are 400 with `errors: { "<Field>": ["message", ...] }`; keys are the request's property paths
   as in C# (`Name`, `Vehicle.LicensePlate`, `Prices[0].Price`). 429 = rate limit (public and customer writes,
@@ -53,8 +54,8 @@ spaces, at most 15; brand and model at most 50; NIP 10 digits with a valid check
 | `GET /api/studios/current` | staff | `{ studioId, name, phone, email, address, city, latitude, longitude, timeZone }` |
 | `PUT /api/studios/current` | owner | `{ name, phone?, email?, address?, city?, latitude?, longitude? }` → 204. The pin is set or cleared as a pair. Name, phone, address, city and pin are copied onto the public listing a moment later. `INVALID_STUDIO_LOCATION` |
 | `PUT /api/studios/time-zone` | owner | `{ timeZone: "Europe/Warsaw" }` → 204. `INVALID_TIME_ZONE` |
-| `GET /api/employees` | owner | `[{ userId, email, firstName, lastName, roleId, roleName }]` |
-| `POST /api/employees/invite` | owner | `{ email, roleId: 2 \| 3 }` → 200 `{ message }`. `SELF_INVITE`, `ALREADY_MEMBER`, `INVITATION_PENDING` |
+| `GET /api/employees` | manager | `[{ userId, email, firstName, lastName, roleId, roleName }]` |
+| `POST /api/employees/invite` | manager | `{ email, roleId: 2 \| 3 }` → 200 `{ message }`. A manager may invite only `3`: `ROLE_NOT_GRANTABLE` (403). `SELF_INVITE`, `ALREADY_MEMBER`, `INVITATION_PENDING` |
 | `PATCH /api/employees/role` | owner | `{ userId, roleId }` → 200 `{ message }`. `CANNOT_CHANGE_OWNER_ROLE`, `SELF_ROLE_CHANGE`, `INVALID_ROLE` |
 | `DELETE /api/employees/{userId}` | owner | 204. `CANNOT_REMOVE_OWNER`, `SELF_REMOVE` |
 | `GET /api/invitations/{token}` | public | `{ id, studioName, role, email, expiresAt }`. `INVITATION_NOT_FOUND` |
@@ -73,11 +74,11 @@ a Supabase invite email that redirects to the same page.
 | `GET /api/clients/{id}` | staff | `Client`. `CLIENT_NOT_FOUND` |
 | `POST /api/clients` | staff | `{ name, phone, email?, nip?, vehicle?: { licensePlate, brand?, model?, size? } }` → 201 `Client`. `CLIENT_PHONE_TAKEN` |
 | `PUT /api/clients/{id}` | staff | same body (`vehicle` ignored) → `Client` |
-| `DELETE /api/clients/{id}` | staff | 204 (soft delete; past bookings keep the copy) |
+| `DELETE /api/clients/{id}` | manager | 204 (soft delete; past bookings keep the copy) |
 | `GET /api/vehicle?clientId=&search=&page=` | staff | paged `Vehicle` |
 | `POST /api/vehicle` | staff | `{ clientId, licensePlate, brand?, model?, size? }` → 200 `Vehicle` (size defaults to `Medium`) |
 | `PUT /api/vehicle/{id}` | staff | same → `Vehicle` (left-out size is kept). `VEHICLE_NOT_FOUND` |
-| `DELETE /api/vehicle/{id}` | staff | 204 |
+| `DELETE /api/vehicle/{id}` | manager | 204 |
 
 `Client` = `{ id, name, email, phone, nip, vehicles: [Vehicle] }`; `Vehicle` = `{ id, licensePlate, brand, model, size }`.
 
@@ -86,9 +87,9 @@ a Supabase invite email that redirects to the same page.
 | Method and path | Auth | Body → response |
 |---|---|---|
 | `GET /api/service` | staff | `[Service]` (active only) |
-| `POST /api/service` | staff | `{ name, category?, prices?: [{ vehicleSize, price }], durationMinutes? }` → `Service` |
-| `PUT /api/service/{id}` | staff | same; left-out `category`/`prices`/`durationMinutes` are kept, sent `prices` replace all → `Service`. `SERVICE_NOT_FOUND` |
-| `DELETE /api/service/{id}` | staff | 204 (deactivates) |
+| `POST /api/service` | manager | `{ name, category?, prices?: [{ vehicleSize, price }], durationMinutes? }` → `Service` |
+| `PUT /api/service/{id}` | manager | same; left-out `category`/`prices`/`durationMinutes` are kept, sent `prices` replace all → `Service`. `SERVICE_NOT_FOUND` |
+| `DELETE /api/service/{id}` | manager | 204 (deactivates) |
 
 `Service` = `{ id, name, category, prices: [{ vehicleSize, price }], durationMinutes }`. A size with no price is
 "price on request"; `durationMinutes` is for a Medium car (default 60). One price per size.
@@ -103,7 +104,7 @@ a Supabase invite email that redirects to the same page.
 | `PUT /api/bookings/{id}` | staff | same body → `Booking` |
 | `POST /api/bookings/{id}/complete` | staff | `Booking`. `BOOKING_ALREADY_FINISHED` |
 | `POST /api/bookings/{id}/cancel` | staff | `Booking`. `BOOKING_ALREADY_FINISHED` |
-| `DELETE /api/bookings/{id}` | staff | 204 (deletes) |
+| `DELETE /api/bookings/{id}` | manager | 204 (deletes) |
 
 `Booking` = `{ id, scheduledAt, endsAt, completedAt, totalPrice, status, statusColor, notes,
 vehicle: { id, licensePlate, brand, model, size }, client: { id, name, email, phone }, services: [names], bay: { id, name } | null }`.
@@ -114,12 +115,12 @@ vehicle: { id, licensePlate, brand, model, size }, client: { id, name, email, ph
 | Method and path | Auth | Body → response |
 |---|---|---|
 | `GET /api/bays` | staff | `[{ id, name, isActive }]` |
-| `POST /api/bays`, `PUT /api/bays/{id}` | owner | `{ name }` → bay. `BAY_LIMIT_REACHED` (20), `BAY_NOT_FOUND` |
-| `DELETE /api/bays/{id}` | owner | 204. `BAY_HAS_UPCOMING_BOOKINGS` |
+| `POST /api/bays`, `PUT /api/bays/{id}` | manager | `{ name }` → bay. `BAY_LIMIT_REACHED` (20), `BAY_NOT_FOUND` |
+| `DELETE /api/bays/{id}` | manager | 204. `BAY_HAS_UPCOMING_BOOKINGS` |
 | `GET /api/schedule` | staff | `Schedule` |
-| `PUT /api/schedule` | owner | `{ openingHours: [{ day, opens, closes }], bufferMinutes, slotStepMinutes, minLeadHours, durationMultipliers?: { small, medium, large, xl } }` → `Schedule`. `OVERLAPPING_OPENING_PERIODS`, `INVALID_OPENING_PERIOD`, `TOO_MANY_OPENING_PERIODS`, `INVALID_PLANNING_RULES` |
-| `POST /api/schedule/closures` | owner | `{ date, reason? }` → `Schedule` |
-| `DELETE /api/schedule/closures/{date}` | owner | 204. `CLOSURE_NOT_FOUND` |
+| `PUT /api/schedule` | manager | `{ openingHours: [{ day, opens, closes }], bufferMinutes, slotStepMinutes, minLeadHours, durationMultipliers?: { small, medium, large, xl } }` → `Schedule`. `OVERLAPPING_OPENING_PERIODS`, `INVALID_OPENING_PERIOD`, `TOO_MANY_OPENING_PERIODS`, `INVALID_PLANNING_RULES` |
+| `POST /api/schedule/closures` | manager | `{ date, reason? }` → `Schedule` |
+| `DELETE /api/schedule/closures/{date}` | manager | 204. `CLOSURE_NOT_FOUND` |
 | `GET /api/schedule/day?date=` | staff | `{ date, planningEnabled, openMinutes, utilisationPercent, bays: [{ bayId, name, bookings, freeGaps: [{ start, end, minutes }], utilisationPercent }], unassigned, pendingRequests: [{ id, preferredAt, customerName, vehicleLicensePlate }] }`; a board booking is `{ id, start, end, clientName, vehicleLicensePlate, status }` |
 | `GET /api/availability?from=&to=&serviceIds=..&vehicleSize=` | staff | `{ planningEnabled, durationMinutes, slots: [{ start, end, suggestedBayId, suggestedBayName, freeBays }] }`. At most 14 days, 30 services. `SERVICE_NOT_FOUND` |
 
@@ -149,15 +150,15 @@ the answer is emailed to the customer with a link to `{Web:BaseUrl}/account/book
 |---|---|---|
 | `GET /api/inventory?isLowStock=&page=` | staff | paged `Item` |
 | `GET /api/inventory/{id}` | staff | `Item`. `INVENTORY_ITEM_NOT_FOUND` |
-| `POST /api/inventory` | staff | `{ categoryId?, name, description?, unit, stock, minStock? }` → 200 `Item` |
-| `PUT /api/inventory/{id}` | staff | same; a changed `stock` is recorded as a stocktake → `Item` |
+| `POST /api/inventory` | manager | `{ categoryId?, name, description?, unit, stock, minStock? }` → 200 `Item` |
+| `PUT /api/inventory/{id}` | manager | same; a changed `stock` is recorded as a stocktake → `Item` |
 | `POST /api/inventory/{id}/movements` | staff | `{ kind: "Purchase" \| "Stocktake", quantity, note? }` → `Item` |
 | `GET /api/inventory/{id}/movements?page=` | staff | paged `{ id, type, quantity, bookingId, note, createdBy, createdAt }`, newest first |
 | `GET /api/inventory-categories` | staff | `[{ id, name }]` |
-| `GET/PUT/DELETE /api/inventory-categories/{id}`, `POST /api/inventory-categories` | staff | `{ name }` → category (POST 201). `INVENTORY_CATEGORY_NOT_FOUND` |
+| `GET/PUT/DELETE /api/inventory-categories/{id}`, `POST /api/inventory-categories` | staff (`GET`), manager | `{ name }` → category (POST 201). `INVENTORY_CATEGORY_NOT_FOUND` |
 | `GET /api/inventory/recipes/{serviceId}` | staff | `{ serviceId, lines: [{ itemId, itemName, unit, quantityForMedium }] }` |
-| `PUT /api/inventory/recipes/{serviceId}` | owner | `{ lines: [{ itemId, quantityForMedium }] }` → recipe. `SERVICE_NOT_FOUND` |
-| `GET /api/inventory/size-factors`, `PUT` (owner) | staff | `{ small, medium, large, xl }` |
+| `PUT /api/inventory/recipes/{serviceId}` | manager | `{ lines: [{ itemId, quantityForMedium }] }` → recipe. `SERVICE_NOT_FOUND` |
+| `GET /api/inventory/size-factors`, `PUT` (manager) | staff | `{ small, medium, large, xl }` |
 | `GET /api/inventory/consumptions/{bookingId}` | staff | `{ bookingId, vehicleSize, completedAt, lines: [{ serviceId, itemId, itemName, unit, baseQuantity, estimatedQuantity, actualQuantity }] }`. `CONSUMPTION_NOT_FOUND` |
 | `PUT /api/inventory/consumptions/{bookingId}` | staff | `{ lines: [{ serviceId, itemId, actualQuantity }] }` → consumption. `CONSUMPTION_LINE_NOT_FOUND` |
 | `GET /api/inventory/consumptions/accuracy` | staff | `[{ serviceId, itemId, itemName, factor, factorApplied, samples, meanAbsolutePercentageError }]` |
@@ -167,7 +168,7 @@ the answer is emailed to the customer with a link to `{Web:BaseUrl}/account/book
 
 ## Reports
 
-`POST /api/reports/bookings` (staff) `{ dateFrom, dateTo }` (studio days, both included, at most a year) → 202
+`POST /api/reports/bookings` (manager) `{ dateFrom, dateTo }` (studio days, both included, at most a year) → 202
 `{ message }`; the PDF is emailed to the caller.
 
 ## Studio's public profile (owner side)
