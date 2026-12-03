@@ -22,6 +22,13 @@ public interface IStudioDirectory
     Task<StudioDetails?> FindDetailsAsync(Guid studioId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The name and time zone of each studio asked for, keyed by its ID, in one lookup. Studios that don't exist are
+    /// left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, StudioSummary>> FindSummariesAsync(
+        IReadOnlyCollection<Guid> studioIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Whether the user currently works at the studio (an active membership, any role).
     /// </summary>
     Task<bool> IsActiveMemberAsync(Guid studioId, Guid userId, CancellationToken cancellationToken = default);
@@ -33,3 +40,8 @@ public interface IStudioDirectory
 /// </summary>
 public sealed record StudioDetails(
     string Name, string? Phone, string? Address, string? City, double? Latitude, double? Longitude);
+
+/// <summary>
+/// A studio's name and IANA time zone, e.g. for listing a customer's visits at several studios.
+/// </summary>
+public sealed record StudioSummary(Guid Id, string Name, string TimeZone);

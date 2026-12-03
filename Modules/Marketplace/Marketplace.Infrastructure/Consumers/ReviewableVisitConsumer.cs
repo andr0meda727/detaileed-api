@@ -8,8 +8,8 @@ using Scheduling.Contracts;
 namespace Marketplace.Infrastructure.Consumers;
 
 /// <summary>
-/// Lets the customer review a visit once Scheduling says it was completed. Bookings staff entered have no customer
-/// account and are skipped. The booking ID is the key, so a repeated or racing delivery records nothing twice.
+/// Lets the customer review a visit once Scheduling says it was completed. Visits with no customer account (staff
+/// entered them for a client not linked to one) are skipped. The booking ID is the key, so a repeated or racing delivery records nothing twice.
 /// </summary>
 public class ReviewableVisitConsumer(MarketplaceDbContext db) : IConsumer<BookingCompleted>
 {

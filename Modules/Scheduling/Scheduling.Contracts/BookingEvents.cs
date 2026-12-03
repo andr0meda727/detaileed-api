@@ -2,7 +2,8 @@ namespace Scheduling.Contracts;
 
 /// <summary>
 /// A visit was completed. Inventory takes the materials it used off stock; Marketplace can let the customer
-/// (<paramref name="CustomerUserId"/>, null for bookings staff entered) review it. <paramref name="VehicleSize"/> is the
+/// (<paramref name="CustomerUserId"/>: the account that requested the visit or that the client was linked to when staff
+/// entered it, null when there was none) review it. <paramref name="VehicleSize"/> is the
 /// size by name ("Small", "Medium", "Large", "XL"). A completed booking is final, so this comes once per booking
 /// (though, delivered at least once, a consumer may see it again).
 /// </summary>

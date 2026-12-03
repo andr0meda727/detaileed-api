@@ -171,6 +171,14 @@ Customer (signed in, `/api/me`, no studio needed):
   (`Pending`, `Accepted`, `Rejected`, `Withdrawn`), `rejectionReason`, and for accepted ones `booking` (its current
   `scheduledAt`, `status`, `totalPrice`).
 - `POST /api/me/booking-requests/{id}/withdraw` while pending.
+- `GET /api/me/bookings` (paged, latest `scheduledAt` first) and `GET /api/me/bookings/{id}`: the customer's visits at
+  every studio, with `studioName`, the studio's `timeZone`, `scheduledAt`, `endsAt`, `completedAt`, `status`
+  (`Scheduled`, `Completed`, `Cancelled`), `totalPrice`, the `vehicle` and the `services`. Never the studio's notes, the
+  client's contact details or the bay. Anyone else's visit is `BOOKING_NOT_FOUND`.
+- A visit belongs to an account when it came from that account's request, or when staff entered it (or moved it) for
+  the CRM client that was already linked to the account. Linking happens when staff accept the account's first request
+  (the client with the same phone, else a new one). Bookings made before the link are never added: the phone isn't
+  verified, so matching it must not reveal a client's past visits.
 
 Studio staff (normal studio context):
 - `GET /api/booking-requests?status=Pending` (paged; without `status`, pending first, then newest).
@@ -187,8 +195,9 @@ Emails: the studio's owners get each new request; the customer gets the answer. 
 
 ## Reviews
 
-- A customer can review a visit once staff complete a booking that came from their request (bookings staff entered
-  have no customer account). It becomes reviewable a moment after completion (on the bus), for 90 days.
+- A customer can review a visit of theirs (see `/api/me/bookings` above: their request, or a booking staff entered
+  for their linked client) once staff complete it. Visits with no customer account can't be reviewed. It becomes
+  reviewable a moment after completion (on the bus), for 90 days.
 - `GET /api/me/reviews/pending`: the caller's visits still to review (`bookingId`, `studioId`, `studioName`,
   `completedAt`, `reviewableUntil`).
 - `POST /api/me/reviews` `{ "bookingId", "rating": 1-5, "comment"? }` → 201 with `authorName` ("Anna N." from the

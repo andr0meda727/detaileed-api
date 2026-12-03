@@ -131,6 +131,64 @@ public class SchedulingHandlerTests
         Assert.That(updated.Value.ScheduledAt, Is.EqualTo(Now.UtcDateTime.AddDays(5)).Within(TimeSpan.FromMilliseconds(1)));
     }
 
+    // CRM now says the seeded client is linked to this account
+    private void LinkSeededClient(Guid account) =>
+        _directory.FindBookingPartiesAsync(_seed.StudioA.ClientId, _seed.StudioA.VehicleId, Arg.Any<CancellationToken>())
+            .Returns(new BookingParties(
+                new ClientSummary(_seed.StudioA.ClientId, "Jan", _seed.SharedClientPhone, null, account),
+                new VehicleSummary(_seed.StudioA.VehicleId, _seed.StudioA.ClientId, "WA12345", null, null)));
+
+    private async Task<Guid?> CustomerOfAsync(Guid bookingId)
+    {
+        await using var db = Db();
+        return await db.Bookings.Where(b => b.Id == bookingId).Select(b => b.CustomerUserId).SingleAsync();
+    }
+
+    private async Task UpdateAsync(Guid id, BookingRequest request)
+    {
+        await using var db = Db();
+        var updated = await new UpdateBookingHandler(db, _directory, _clock, Planner(db))
+            .Handle(new UpdateBookingCommand(id, request), Ct);
+        Assert.That(updated.Success, Is.True, updated.Error?.Message);
+    }
+
+    [Test]
+    public async Task Create_ForALinkedClient_BelongsToTheAccount_ButEarlierBookingsNeverDo()
+    {
+        var before = await CreateAsync(Request(3));
+        var account = Guid.NewGuid();
+        LinkSeededClient(account);
+
+        var after = await CreateAsync(Request(4));
+        await UpdateAsync(before.Id, Request(6));
+
+        Assert.That(await CustomerOfAsync(after.Id), Is.EqualTo(account));
+        Assert.That(await CustomerOfAsync(before.Id), Is.Null);
+    }
+
+    [Test]
+    public async Task Update_MovingTheBookingToAnotherClient_TakesThatClientsAccount()
+    {
+        var account = Guid.NewGuid();
+        LinkSeededClient(account);
+        var booking = await CreateAsync(Request(3));
+
+        // Another client of the studio, not linked to any account
+        var otherClient = Guid.NewGuid();
+        var otherVehicle = Guid.NewGuid();
+        _directory.FindBookingPartiesAsync(otherClient, otherVehicle, Arg.Any<CancellationToken>())
+            .Returns(new BookingParties(
+                new ClientSummary(otherClient, "Ewa", "111222333", null),
+                new VehicleSummary(otherVehicle, otherClient, "KR 9", null, null)));
+        var moved = Request(3);
+        moved.ClientId = otherClient;
+        moved.VehicleId = otherVehicle;
+
+        await UpdateAsync(booking.Id, moved);
+
+        Assert.That(await CustomerOfAsync(booking.Id), Is.Null);
+    }
+
     [Test]
     public async Task FinishedBooking_RejectsCompleteCancelAndUpdate()
     {
