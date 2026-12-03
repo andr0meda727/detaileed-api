@@ -16,7 +16,9 @@ internal static class BookingPartiesLookup
         if (parties == null) return null;
 
         return new FoundParties(
-            new BookingClient(parties.Client.Id, parties.Client.Name, parties.Client.Phone, parties.Client.Email),
+            new BookingClient(
+                parties.Client.Id, parties.Client.Name, parties.Client.Phone, parties.Client.Email,
+                parties.Client.CustomerUserId),
             new BookingVehicle(
                 parties.Vehicle.Id, parties.Vehicle.LicensePlate, parties.Vehicle.Brand, parties.Vehicle.Model,
                 VehicleSizes.Parse(parties.Vehicle.Size)));
