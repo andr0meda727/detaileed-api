@@ -167,9 +167,13 @@ A new module gets added to `ModuleBoundaryTests.Modules`, so every rule applies 
   `docs/marketplace-roadmap.md`; steps 1 (service categories, prices per `VehicleSize`), 2 (Marketplace listings,
   public map search), 3 (Customers: profile and garage under `/api/me`) and 4 (online booking requests in Scheduling:
   `OnlineBookingRequest`, customer endpoints under `/api/me/booking-requests`, staff under `/api/booking-requests`,
-  emails via `BookingRequestEmailConsumer`) are done. Work done for a customer has no tenant: Scheduling reads across
+  emails via `BookingRequestEmailConsumer`, the customer's visits under `/api/me/bookings`) are done. Work done for a
+  customer has no tenant: Scheduling reads across
   studios only through the explicitly named `*OfAnyStudio` sets on `ISchedulingDbContext` and always matches a studio or
-  customer itself. Customer rows are per account,
+  customer itself. `Booking.CustomerUserId` is the requesting account, else the account the CRM client is linked to
+  (`ClientSummary.CustomerUserId`) when staff create the booking or move it to another client; editing a booking for
+  the same client never fills it in, so visits from before the link stay hidden (the phone match is unverified).
+  Customer rows are per account,
   not per studio: `CustomersDbContext` has an `Owner` filter on `ICustomerOwned` (`UserId == ITenantContext.UserId`),
   failing closed like the tenant filter. Shared input rules live in `Shared.Application.Validation`. Marketplace listings are public, cross-studio data: not `ITenantEntity`, so owner
   endpoints match `ITenantContext.StudioId` themselves. A listing's name, phone, address, city and pin are a copy of

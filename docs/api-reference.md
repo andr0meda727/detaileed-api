@@ -208,6 +208,8 @@ listing's own. `address`, `city`, `latitude` and `longitude` are null until the 
 | `POST /api/me/booking-requests` | user | `{ studioId, serviceIds, vehicleId? \| vehicle?: { licensePlate, brand?, model?, size }, preferredAt, notes? }` → 201 `Request` |
 | `GET /api/me/booking-requests?page=` | user | paged `Request`, newest first (the reservation history) |
 | `POST /api/me/booking-requests/{id}/withdraw` | user | 204 while pending. `BOOKING_REQUEST_ALREADY_DECIDED` |
+| `GET /api/me/bookings?page=` | user | paged `Visit`, latest `scheduledAt` first |
+| `GET /api/me/bookings/{id}` | user | `Visit`. `BOOKING_NOT_FOUND` (also for anyone else's visit) |
 | `GET /api/me/reviews/pending` | user | `[{ bookingId, studioId, studioName, completedAt, reviewableUntil }]` |
 | `POST /api/me/reviews` | user | `{ bookingId, rating: 1-5, comment? }` → 201 review. `REVIEWABLE_VISIT_NOT_FOUND`, `REVIEW_ALREADY_EXISTS`, `REVIEW_PERIOD_OVER`, `CUSTOMER_PROFILE_REQUIRED` |
 
@@ -215,6 +217,12 @@ Submitting a request: exactly one of `vehicleId` and `vehicle`; at most 20 servi
 most a year ahead. Errors: `STUDIO_NOT_FOUND` (not published), `CUSTOMER_PROFILE_REQUIRED`, `CUSTOMER_VEHICLE_NOT_FOUND`,
 `BOOKING_REQUEST_UNKNOWN_SERVICES`, `BOOKING_REQUEST_LIMIT` (3 pending per studio), and for studios that plan
 `OUTSIDE_OPENING_HOURS` and `BOOKING_REQUEST_TOO_SOON` (use the public availability slots to avoid them).
+
+`Visit` = `{ id, studioId, studioName, timeZone, scheduledAt, endsAt, completedAt, status, totalPrice, vehicle: {
+licensePlate, brand, model, size }, services: [name] }`. `status` is `Scheduled`, `Completed` or `Cancelled`;
+`completedAt` is when it was completed or cancelled. `timeZone` is the studio's IANA zone. A customer's visits are the
+ones they requested and the ones staff entered for the studio's client linked to their account, from the link on.
+The studio's notes, the client's contact details and the bay are not shown.
 
 ## Examples
 
