@@ -9,6 +9,7 @@ using Scheduling.Application.Bookings.DeleteBooking;
 using Scheduling.Application.Bookings.GetBooking;
 using Scheduling.Application.Bookings.GetBookings;
 using Scheduling.Application.Bookings.UpdateBooking;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 using Shared.Kernel.Pagination;
 
@@ -59,6 +60,7 @@ public class BookingsController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> Delete(
         Guid id, CancellationToken cancellationToken)
     {

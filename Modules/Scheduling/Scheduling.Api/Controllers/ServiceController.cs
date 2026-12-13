@@ -6,6 +6,7 @@ using Scheduling.Application.Catalog.CreateService;
 using Scheduling.Application.Catalog.DeleteService;
 using Scheduling.Application.Catalog.GetServices;
 using Scheduling.Application.Catalog.UpdateService;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 
 namespace Scheduling.Api.Controllers;
@@ -24,6 +25,7 @@ public class ServiceController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<ServiceResponseDto>> Create(
         ServiceRequest request, CancellationToken cancellationToken)
     {
@@ -34,6 +36,7 @@ public class ServiceController(ISender sender) : ControllerBase
     /// Changes the name, category and prices. Left out, the category and prices stay as they are.
     /// </summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<ServiceResponseDto>> Update(
         Guid id, ServiceRequest request, CancellationToken cancellationToken)
     {
@@ -43,6 +46,7 @@ public class ServiceController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> Delete(
         Guid id, CancellationToken cancellationToken)
     {

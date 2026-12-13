@@ -73,4 +73,21 @@ public class OnlineCustomerTests
         Assert.That(later.Client.Id, Is.EqualTo(_seed.StudioA.ClientId));
         Assert.That(later.Vehicle.Id, Is.EqualTo(parties.Vehicle.Id));
     }
+
+    [Test]
+    public async Task FindBookingParties_TellsWhichAccountTheClientIsLinkedTo()
+    {
+        await using var db = PostgresFixture.CreateCrmDbContext(StudioA());
+        var directory = new ClientDirectory(db);
+
+        var unlinked = await directory.FindBookingPartiesAsync(_seed.StudioA.ClientId, _seed.StudioA.VehicleId);
+        Assert.That(unlinked!.Client.CustomerUserId, Is.Null);
+
+        var userId = Guid.NewGuid();
+        var created = await EnsureAsync(Anna(userId, Random.Shared.Next(100_000_000, 999_999_999).ToString()));
+        Assert.That(created.Client.CustomerUserId, Is.EqualTo(userId));
+
+        var linked = await directory.FindBookingPartiesAsync(created.Client.Id, created.Vehicle.Id);
+        Assert.That(linked!.Client.CustomerUserId, Is.EqualTo(userId));
+    }
 }

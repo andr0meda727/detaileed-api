@@ -33,4 +33,16 @@ public class UserAndRoleTests
     {
         Assert.That(Roles.IsAssignable(roleId), Is.EqualTo(assignable));
     }
+
+    [TestCase(Roles.Owner, Roles.Manager, true)]
+    [TestCase(Roles.Owner, Roles.Employee, true)]
+    [TestCase(Roles.Owner, Roles.Owner, false)]
+    [TestCase(Roles.Manager, Roles.Employee, true)]
+    [TestCase(Roles.Manager, Roles.Manager, false)]
+    [TestCase(Roles.Employee, Roles.Employee, false)]
+    [TestCase(0L, Roles.Employee, false)]
+    public void Managers_InviteOnlyEmployees_AndEmployeesNoOne(long inviterRoleId, long roleId, bool allowed)
+    {
+        Assert.That(Roles.CanInvite(inviterRoleId, roleId), Is.EqualTo(allowed));
+    }
 }

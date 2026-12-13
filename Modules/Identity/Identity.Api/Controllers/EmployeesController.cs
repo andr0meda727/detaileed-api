@@ -6,16 +6,18 @@ using Identity.Application.Employees.RemoveEmployee;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 
 namespace Identity.Api.Controllers;
 
 /// <summary>
-/// The studio's staff. Everything here is for the studio owner only.
+/// The studio's staff. Owners and managers see the team and invite (managers only employees, checked by the
+/// handler); removing people and changing roles stays with the owner.
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Policy = IdentityModule.OwnerOnlyPolicy)]
+[Authorize(Policy = Policies.OwnerOrManager)]
 public class EmployeesController(ISender sender) : ControllerBase
 {
     [HttpPost("invite")]
@@ -37,6 +39,7 @@ public class EmployeesController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{userId:guid}")]
+    [Authorize(Policy = Policies.OwnerOnly)]
     public async Task<IActionResult> RemoveEmployee(
         Guid userId, CancellationToken cancellationToken)
     {
@@ -46,6 +49,7 @@ public class EmployeesController(ISender sender) : ControllerBase
     }
 
     [HttpPatch("role")]
+    [Authorize(Policy = Policies.OwnerOnly)]
     public async Task<IActionResult> ChangeEmployeeRole(
         ChangeEmployeeRoleRequest request, CancellationToken cancellationToken)
     {

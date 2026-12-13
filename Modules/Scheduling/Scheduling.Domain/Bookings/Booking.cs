@@ -68,7 +68,9 @@ public class Booking : IAuditableEntity, ITenantEntity
 
     public Guid? CreatedBy { get; private set; }
 
-    // The customer account the booking was requested from on the public map; null for bookings staff entered
+    // The customer account the visit belongs to: the one that requested it on the public map, else the account the
+    // client was linked to when staff entered or moved it. Null when there was none. Set on create and when the
+    // booking moves to another client, never filled in later, so a client's visits from before the link stay hidden.
     public Guid? CustomerUserId { get; private set; }
 
     public DateTime CreatedAt { get; set; }
@@ -87,7 +89,9 @@ public class Booking : IAuditableEntity, ITenantEntity
     {
         var booking = new Booking
         {
-            Id = Guid.NewGuid(), StatusId = BookingStatus.Created, CreatedBy = createdBy, CustomerUserId = customerUserId
+            Id = Guid.NewGuid(), StatusId = BookingStatus.Created, CreatedBy = createdBy,
+            // The account that requested the visit wins over the client's link
+            CustomerUserId = customerUserId ?? client.CustomerUserId
         };
         booking.Apply(client, vehicle, scheduledAt, priceInCents, notes, serviceIds);
         return booking;
@@ -98,6 +102,10 @@ public class Booking : IAuditableEntity, ITenantEntity
         IReadOnlyCollection<Guid> serviceIds)
     {
         if (IsFinished) return BookingErrors.AlreadyFinished;
+
+        // Another client brings their account (or none). The same client keeps the booking's account as it is:
+        // editing a visit from before the client was linked must not hand it to the account.
+        if (client.Id != ClientId) CustomerUserId = client.CustomerUserId;
 
         Apply(client, vehicle, scheduledAt, priceInCents, notes, serviceIds);
         return Result.Ok();

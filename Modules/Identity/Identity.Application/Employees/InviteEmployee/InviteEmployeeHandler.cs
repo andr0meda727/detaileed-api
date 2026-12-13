@@ -1,6 +1,7 @@
 using Identity.Application.Abstractions;
 using Identity.Contracts;
 using Identity.Domain.Invitations;
+using Identity.Domain.Studios;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Shared.Kernel.Results;
@@ -21,6 +22,16 @@ public sealed class InviteEmployeeHandler(
         var invitingUserId = tenant.UserId ?? throw new InvalidOperationException("Inviting needs a signed-in user.");
         var now = clock.GetUtcNow().UtcDateTime;
         var email = request.Email.Trim();
+
+        // The endpoint lets managers in too, but they may only invite employees
+        var inviterRoleId = await db.Members.AsNoTracking()
+            .Where(m => m.StudioId == studioId && m.UserId == invitingUserId && m.IsActive)
+            .Select(m => m.RoleId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!Roles.CanInvite(inviterRoleId, request.RoleId))
+        {
+            return Error.Forbidden("ROLE_NOT_GRANTABLE", "Manager może zapraszać tylko pracowników.");
+        }
 
         var invitingUser = await db.Users.AsNoTracking().FirstAsync(u => u.Id == invitingUserId, cancellationToken);
         if (invitingUser.HasEmail(email))

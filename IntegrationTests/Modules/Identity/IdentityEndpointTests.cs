@@ -112,7 +112,7 @@ public class IdentityEndpointTests
     }
 
     [Test]
-    public async Task EmployeeEndpoints_AreForTheOwnerOnly()
+    public async Task EmployeeEndpoints_AreClosedToEmployees()
     {
         using var owner = _factory.CreateClientFor(_seed.StudioA.OwnerUserId);
         var employeeId = Guid.NewGuid();

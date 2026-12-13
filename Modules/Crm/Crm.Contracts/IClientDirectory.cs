@@ -20,7 +20,8 @@ public interface IClientDirectory
     Task<BookingParties> EnsureOnlineCustomerAsync(OnlineCustomer customer, CancellationToken cancellationToken = default);
 }
 
-public sealed record ClientSummary(Guid Id, string Name, string Phone, string? Email);
+// CustomerUserId is the customer account the client is linked to (through an online booking request), null when none
+public sealed record ClientSummary(Guid Id, string Name, string Phone, string? Email, Guid? CustomerUserId = null);
 
 // Size is the size class by name, as in VehicleDetailsChanged
 public sealed record VehicleSummary(

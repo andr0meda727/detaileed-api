@@ -63,8 +63,12 @@ requests inside its hours and gets a planning view to answer them.
   - A new CRM contract method, `IClientDirectory.EnsureOnlineCustomerAsync`, finds or creates the studio's client (linked
     by customer user ID) and vehicle (by plate). It is idempotent.
   - A normal `Booking` is then created with a nullable `CustomerUserId`, so the visit shows in the calendar.
-- `GET /api/me/bookings` returns the customer's requests and bookings across studios. It bypasses only the `Tenant`
-  filter, by name, and filters by the caller.
+- Bookings staff enter for a client already linked to an account also get its `CustomerUserId` (on create, and when a
+  booking moves to another client). Bookings from before the link are never added, since the phone match is unverified.
+- `GET /api/me/booking-requests` returns the customer's requests; `GET /api/me/bookings` (and `/{id}`) their visits
+  across studios, with the studio's name and time zone (from `IStudioDirectory.FindSummariesAsync`), the car, the
+  services, the price and a `Scheduled`/`Completed`/`Cancelled` status. Both read through the `*OfAnyStudio` sets and
+  filter by the caller.
 - Emails go through the outbox:
   - a new request goes to the studio's staff (via `IStudioDirectory`);
   - accepted and rejected go to the customer, with times in the studio's zone.
@@ -72,7 +76,8 @@ requests inside its hours and gets a planning view to answer them.
 ## 5. Reviews (Marketplace) (done)
 - Scheduling publishes `BookingCompleted(StudioId, BookingId, CustomerUserId?, VehicleSize, ServiceIds, CompletedAt)`
   (Inventory uses it for materials). Marketplace's `ReviewableVisitConsumer` records a `ReviewableVisit` for visits
-  booked from a customer account, keyed by booking, so redelivery is harmless.
+  that belong to a customer account (requested by it, or entered by staff for its linked client), keyed by booking,
+  so redelivery is harmless.
 - `POST /api/me/reviews` takes `{ bookingId, rating 1–5, comment }`: once per completed booking, only by that customer,
   within 90 days. The author shows as first name and initial.
 - The average rating and review count are computed from the reviews when read (indexed by studio), so they are never

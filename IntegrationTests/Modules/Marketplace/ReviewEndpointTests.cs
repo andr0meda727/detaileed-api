@@ -58,8 +58,10 @@ public class ReviewEndpointTests
             await db.SaveChangesAsync();
         }
 
+        // A phone of their own, so each customer becomes a CRM client of their own when a request is accepted
+        var phone = Random.Shared.Next(100_000_000, 999_999_999).ToString();
         var client = _factory.CreateClientFor(userId, email);
-        (await client.PutAsJsonAsync("/api/me/profile", new { name, phone = "500600700" })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync("/api/me/profile", new { name, phone })).EnsureSuccessStatusCode();
         return client;
     }
 
@@ -144,20 +146,43 @@ public class ReviewEndpointTests
         Assert.That(await ProblemCodeAsync(again), Is.EqualTo("REVIEW_ALREADY_EXISTS"));
     }
 
-    [Test]
-    public async Task AVisitStaffEntered_HasNoCustomerToReviewIt()
+    // Staff enter a visit that is completed right away
+    private async Task<Guid> StaffEnteredVisitAsync(Guid clientId, Guid vehicleId)
     {
-        using var customer = await NewCustomerAsync("Ewa Maj");
         var created = await _owner.PostAsJsonAsync("/api/bookings", new BookingRequest
         {
-            ClientId = _seed.StudioA.ClientId, VehicleId = _seed.StudioA.VehicleId, StatusId = BookingStatus.Completed,
+            ClientId = clientId, VehicleId = vehicleId, StatusId = BookingStatus.Completed,
             ScheduledAt = DateTime.UtcNow.AddMinutes(5), ServiceIds = [_seed.StudioA.ServiceId], Price = 80m
         });
-        var bookingId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        created.EnsureSuccessStatusCode();
+        return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    [Test]
+    public async Task AVisitStaffEntered_ForAClientWithoutAnAccount_HasNoCustomerToReviewIt()
+    {
+        using var customer = await NewCustomerAsync("Ewa Maj");
+        var bookingId = await StaffEnteredVisitAsync(_seed.StudioA.ClientId, _seed.StudioA.VehicleId);
 
         var review = await customer.PostAsJsonAsync("/api/me/reviews", new { bookingId, rating = 5 });
 
         Assert.That(await ProblemCodeAsync(review), Is.EqualTo("REVIEWABLE_VISIT_NOT_FOUND"));
+    }
+
+    [Test]
+    public async Task AVisitStaffEntered_ForALinkedClient_IsReviewableByTheirAccount()
+    {
+        // The accepted request links the customer's CRM client to their account
+        using var customer = await NewCustomerAsync("Iga Lis");
+        var requested = await CompletedVisitAsync(customer);
+        var booking = await _owner.GetFromJsonAsync<JsonElement>($"/api/bookings/{requested}");
+
+        var bookingId = await StaffEnteredVisitAsync(
+            booking.GetProperty("client").GetProperty("id").GetGuid(), booking.GetProperty("vehicle").GetProperty("id").GetGuid());
+
+        await WaitForPendingAsync(customer, bookingId);
+        var review = await customer.PostAsJsonAsync("/api/me/reviews", new { bookingId, rating = 5 });
+        Assert.That(review.StatusCode, Is.EqualTo(HttpStatusCode.Created));
     }
 
     [Test]

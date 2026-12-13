@@ -25,7 +25,7 @@ public class ConsumptionController(ISender sender) : ControllerBase
     }
 
     [HttpPut("recipes/{serviceId:guid}")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<RecipeDto>> SetRecipe(
         Guid serviceId, RecipeRequest request, CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ public class ConsumptionController(ISender sender) : ControllerBase
     }
 
     [HttpPut("size-factors")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<SizeFactorsDto>> SetSizeFactors(
         SizeFactorsDto request, CancellationToken cancellationToken)
     {

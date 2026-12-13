@@ -7,6 +7,7 @@ using Inventory.Application.Stock;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 using Shared.Kernel.Pagination;
 
@@ -33,6 +34,7 @@ public class InventoryController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<InventoryResponseDto>> Create(
         InventoryCreateDto request, CancellationToken cancellationToken)
     {
@@ -67,6 +69,7 @@ public class InventoryController(ISender sender) : ControllerBase
     /// Edits the item. A different stock than now is recorded as a stocktake.
     /// </summary>
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<InventoryResponseDto>> Update(
         Guid id, InventoryCreateDto request, CancellationToken cancellationToken)
     {

@@ -6,6 +6,7 @@ using Crm.Application.Vehicles.UpdateVehicle;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Shared.Api.Authorization;
 using Shared.Api.Errors;
 using Shared.Kernel.Pagination;
 
@@ -44,6 +45,7 @@ public class VehicleController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> Delete(
         Guid id, CancellationToken cancellationToken)
     {

@@ -190,4 +190,54 @@ public class BookingTests
 
         Assert.That(() => booking.Edit(Client, Vehicle, Now, 0, null, []), Throws.ArgumentException);
     }
+
+    [Test]
+    public void Create_ForALinkedClient_BelongsToTheirAccount()
+    {
+        var account = Guid.NewGuid();
+
+        var booking = Booking.Create(Client with { CustomerUserId = account }, Vehicle, Now, 100, null, [Guid.NewGuid()], null);
+
+        Assert.That(booking.CustomerUserId, Is.EqualTo(account));
+        Assert.That(NewBooking().CustomerUserId, Is.Null);
+    }
+
+    [Test]
+    public void Create_TheAccountThatRequestedTheVisit_WinsOverTheClientsLink()
+    {
+        var requester = Guid.NewGuid();
+
+        var booking = Booking.Create(Client with { CustomerUserId = Guid.NewGuid() }, Vehicle, Now, 100, null,
+            [Guid.NewGuid()], null, customerUserId: requester);
+
+        Assert.That(booking.CustomerUserId, Is.EqualTo(requester));
+    }
+
+    [Test]
+    public void Edit_ForTheSameClient_KeepsTheAccount_EvenOnceTheClientIsLinked()
+    {
+        // Entered before the client was linked: editing it later must not hand it to the account
+        var before = NewBooking();
+        before.Edit(Client with { CustomerUserId = Guid.NewGuid() }, Vehicle, Now, 100, null, [Guid.NewGuid()]);
+        Assert.That(before.CustomerUserId, Is.Null);
+
+        var requester = Guid.NewGuid();
+        var requested = Booking.Create(Client, Vehicle, Now, 100, null, [Guid.NewGuid()], null, customerUserId: requester);
+        requested.Edit(Client with { CustomerUserId = Guid.NewGuid() }, Vehicle, Now, 100, null, [Guid.NewGuid()]);
+        Assert.That(requested.CustomerUserId, Is.EqualTo(requester));
+    }
+
+    [Test]
+    public void Edit_ForAnotherClient_TakesThatClientsAccount_OrNone()
+    {
+        var account = Guid.NewGuid();
+        var booking = NewBooking();
+
+        booking.Edit(new BookingClient(Guid.NewGuid(), "Anna", "600700800", null, account), Vehicle, Now, 100, null,
+            [Guid.NewGuid()]);
+        Assert.That(booking.CustomerUserId, Is.EqualTo(account));
+
+        booking.Edit(Client, Vehicle, Now, 100, null, [Guid.NewGuid()]);
+        Assert.That(booking.CustomerUserId, Is.Null);
+    }
 }

@@ -27,7 +27,7 @@ public class ScheduleController(ISender sender) : ControllerBase
     /// Replaces the weekly hours and the rules. An empty list of hours switches planning off.
     /// </summary>
     [HttpPut]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<ScheduleDto>> Update(
         ScheduleRequest request, CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public class ScheduleController(ISender sender) : ControllerBase
     }
 
     [HttpPost("closures")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<ActionResult<ScheduleDto>> CloseDay(
         ClosureRequest request, CancellationToken cancellationToken)
     {
@@ -55,7 +55,7 @@ public class ScheduleController(ISender sender) : ControllerBase
     }
 
     [HttpDelete("closures/{date}")]
-    [Authorize(Policy = Policies.OwnerOnly)]
+    [Authorize(Policy = Policies.OwnerOrManager)]
     public async Task<IActionResult> ReopenDay(
         DateOnly date, CancellationToken cancellationToken)
     {

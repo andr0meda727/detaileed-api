@@ -56,6 +56,6 @@ public sealed class ClientDirectory(ICrmDbContext db) : IClientDirectory
     }
 
     private static BookingParties Parties(Client client, Vehicle vehicle) => new(
-        new ClientSummary(client.Id, client.Name, client.Phone, client.Email),
+        new ClientSummary(client.Id, client.Name, client.Phone, client.Email, client.CustomerUserId),
         new VehicleSummary(vehicle.Id, vehicle.ClientId, vehicle.LicensePlate, vehicle.Brand, vehicle.Model, vehicle.Size.ToString()));
 }
