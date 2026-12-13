@@ -58,18 +58,23 @@ public readonly record struct TimeRange
     {
         var holes = Merge(remove);
         var result = new List<TimeRange>();
+        var next = 0;
 
         foreach (var range in Merge(from))
         {
             var cursor = range.Start;
-            foreach (var hole in holes)
-            {
-                if (hole.End <= cursor) continue;
-                if (hole.Start >= range.End) break;
 
-                if (hole.Start > cursor) result.Add(new TimeRange(cursor, hole.Start));
-                if (hole.End > cursor) cursor = hole.End;
+            // Both lists are sorted, so a hole that ends before this range can't reach a later one either
+            while (next < holes.Count && holes[next].End <= cursor) next++;
+
+            for (var i = next; i < holes.Count && holes[i].Start < range.End; i++)
+            {
+                if (holes[i].Start > cursor) result.Add(new TimeRange(cursor, holes[i].Start));
+                cursor = holes[i].End;
+
+                // A hole that runs past this range's end may cover the next range too, so it stays at `next`
                 if (cursor >= range.End) break;
+                next = i + 1;
             }
 
             if (cursor < range.End) result.Add(new TimeRange(cursor, range.End));

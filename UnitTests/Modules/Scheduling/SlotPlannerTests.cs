@@ -224,6 +224,27 @@ public class SlotPlannerTests
         Assert.That(TimeRange.Merge(holes), Has.Count.EqualTo(3));
     }
 
+    [Test]
+    public void TimeRange_Subtract_CarriesAHoleAcrossRanges()
+    {
+        var tuesday = Monday.AddDays(1);
+        var open = new[]
+        {
+            new TimeRange(At(Monday, 8), At(Monday, 12)), new TimeRange(At(Monday, 13), At(Monday, 17)),
+            new TimeRange(At(tuesday, 8), At(tuesday, 12))
+        };
+        var holes = new[]
+        {
+            new TimeRange(At(Monday, 9), At(Monday, 10)), new TimeRange(At(Monday, 11, 30), At(Monday, 13, 30)),
+            new TimeRange(At(Monday, 16), At(tuesday, 9)), new TimeRange(At(tuesday, 10), At(tuesday, 11))
+        };
+
+        var free = TimeRange.Subtract(open, holes);
+
+        Assert.That(free.Select(r => $"{Local(r.Start)}-{Local(r.End)}"),
+            Is.EqualTo(new[] { "08:00-09:00", "10:00-11:30", "13:30-16:00", "09:00-10:00", "11:00-12:00" }));
+    }
+
     [TestCase(new[] { 60, 30 }, VehicleSize.Large, 120)]
     [TestCase(new[] { 60 }, VehicleSize.Small, 60)]
     [TestCase(new[] { 60 }, VehicleSize.Medium, 60)]
