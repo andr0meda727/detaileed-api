@@ -141,6 +141,21 @@ public class ConsumptionTests
     }
 
     [Test]
+    public void Calibration_LeavesVisitsThatUsedNothingOutOfTheError()
+    {
+        var calibration = ConsumptionCalibration.Start(Guid.NewGuid(), Wash, Shampoo);
+
+        calibration.Learn(1m, 1m, 0m);
+        Assert.That(calibration.MeanAbsolutePercentageError, Is.Null);
+
+        calibration.Learn(1m, 1m, 1.25m);
+
+        // Only the second visit has a percentage error, so the visit that used nothing doesn't halve it
+        Assert.That(calibration.MeanAbsolutePercentageError, Is.EqualTo(0.2m));
+        Assert.That(calibration.SampleCount, Is.EqualTo(2));
+    }
+
+    [Test]
     public void Learning_MakesTheEstimatesMoreAccurate()
     {
         // A simulated studio whose real use is 1.3x the norm, with ±10% noise from visit to visit. The error of the

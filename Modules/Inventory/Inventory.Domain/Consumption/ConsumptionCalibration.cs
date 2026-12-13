@@ -31,8 +31,12 @@ public class ConsumptionCalibration : IAuditableEntity, ITenantEntity
 
     public int SampleCount { get; private set; }
 
-    // Sum of |estimate − actual| ÷ actual over the samples, for the mean absolute percentage error
+    // Sum of |estimate − actual| ÷ actual over the samples that used some material, for the mean absolute percentage
+    // error
     public decimal AbsolutePercentageErrorSum { get; private set; }
+
+    // How many samples the error sum covers: a visit that used nothing has no percentage error, so it isn't one of them
+    public int ErrorSampleCount { get; private set; }
 
     public DateTime CreatedAt { get; set; }
 
@@ -44,9 +48,11 @@ public class ConsumptionCalibration : IAuditableEntity, ITenantEntity
     public decimal EffectiveFactor => SampleCount >= WarmUpSamples ? Factor : 1m;
 
     /// <summary>
-    /// How far off the estimates were on average, e.g. 0.12 for 12%; null before any sample.
+    /// How far off the estimates were on average, e.g. 0.12 for 12%, over the visits that used some material; null
+    /// before any such visit.
     /// </summary>
-    public decimal? MeanAbsolutePercentageError => SampleCount == 0 ? null : AbsolutePercentageErrorSum / SampleCount;
+    public decimal? MeanAbsolutePercentageError =>
+        ErrorSampleCount == 0 ? null : AbsolutePercentageErrorSum / ErrorSampleCount;
 
     public static ConsumptionCalibration Start(Guid studioId, Guid serviceId, Guid itemId) =>
         new() { Id = Guid.NewGuid(), StudioId = studioId, ServiceId = serviceId, ItemId = itemId };
@@ -64,7 +70,11 @@ public class ConsumptionCalibration : IAuditableEntity, ITenantEntity
         Factor = Math.Round(Alpha * ratio + (1 - Alpha) * Factor, 4);
 
         // A visit that used nothing has no percentage error; it still teaches the factor
-        if (actual > 0) AbsolutePercentageErrorSum += Math.Abs(estimated - actual) / actual;
+        if (actual > 0)
+        {
+            AbsolutePercentageErrorSum += Math.Abs(estimated - actual) / actual;
+            ErrorSampleCount++;
+        }
         SampleCount++;
     }
 }
