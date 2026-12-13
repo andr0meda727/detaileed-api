@@ -89,6 +89,10 @@ namespace Inventory.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<int>("ErrorSampleCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("ape_sample_count");
+
                     b.Property<decimal>("Factor")
                         .HasPrecision(8, 4)
                         .HasColumnType("numeric(8,4)")

@@ -112,6 +112,7 @@ public class ConsumptionCalibrationConfiguration : IEntityTypeConfiguration<Cons
         builder.Property(e => e.Factor).HasPrecision(8, 4).HasColumnName("factor");
         builder.Property(e => e.SampleCount).HasColumnName("sample_count");
         builder.Property(e => e.AbsolutePercentageErrorSum).HasPrecision(14, 6).HasColumnName("ape_sum");
+        builder.Property(e => e.ErrorSampleCount).HasColumnName("ape_sample_count");
         builder.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         builder.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
