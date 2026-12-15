@@ -77,7 +77,7 @@ public class ReportsEndpointTests
         var report = _factory.Email.Reports.SingleOrDefault(r => r.To == email);
         Assert.That(report.Pdf, Is.Not.Null, "No report email arrived");
         Assert.That(report.Pdf.AsSpan().StartsWith("%PDF"u8), Is.True);
-        Assert.That(report.DateFrom, Is.EqualTo(Today.AddDays(-7)));
+        Assert.That(report.FileName, Is.EqualTo($"raport_{Today.AddDays(-7):yyyyMMdd}_{Today.AddDays(1):yyyyMMdd}.pdf"));
     }
 
     [Test]

@@ -19,4 +19,9 @@
         <ProjectReference Include="..\..\Scheduling\Scheduling.Contracts\Scheduling.Contracts.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The dashboard's logo mark as a PNG (email clients don't show SVG), sent inline with styled emails -->
+        <EmbeddedResource Include="Email\logo-mark.png" LogicalName="Notifications.Email.logo-mark.png" />
+    </ItemGroup>
+
 </Project>

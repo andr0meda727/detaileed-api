@@ -11,7 +11,8 @@ public class BookingsReportConsumer(
     IBookingReportSource bookingReportSource,
     BookingsReportPdf reportPdf,
     IEmailSender emailSender,
-    TimeProvider clock) : IConsumer<GenerateBookingsReport>
+    TimeProvider clock,
+    EmailLinks links) : IConsumer<GenerateBookingsReport>
 {
     public async Task Consume(ConsumeContext<GenerateBookingsReport> context)
     {
@@ -27,7 +28,10 @@ public class BookingsReportConsumer(
 
         var pdf = reportPdf.Render(bookings, message.DateFrom, message.DateTo, zone, clock.GetUtcNow().UtcDateTime);
 
-        await emailSender.SendReportEmailAsync(message.RequestedByEmail, message.DateFrom, message.DateTo, pdf,
+        var email = EmailTemplates.BookingsReport(message.DateFrom, message.DateTo, bookings, links.Studio(message.StudioId));
+
+        await emailSender.SendReportEmailAsync(message.RequestedByEmail, email,
+            EmailTemplates.ReportFileName(message.DateFrom, message.DateTo), pdf,
             EmailIdempotency.Key(context, message.RequestedByEmail));
     }
 }

@@ -63,13 +63,33 @@ public class ResendEmailSenderTests
         var (sender, handler) = Sender();
         byte[] pdf = [0x25, 0x50, 0x44, 0x46];
 
-        await sender.SendReportEmailAsync("owner@example.com", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), pdf, "key-1");
+        await sender.SendReportEmailAsync("owner@example.com", new EmailContent("Raport", "<p>Raport</p>"),
+            "raport_20261101_20261130.pdf", pdf, "key-1");
 
         var attachment = handler.Body.GetProperty("attachments")[0];
         Assert.Multiple(() =>
         {
             Assert.That(attachment.GetProperty("filename").GetString(), Is.EqualTo("raport_20261101_20261130.pdf"));
             Assert.That(Convert.FromBase64String(attachment.GetProperty("content").GetString()!), Is.EqualTo(pdf));
+            Assert.That(attachment.TryGetProperty("content_id", out _), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task SendReportEmailAsync_ShowingTheLogo_AttachesItInline()
+    {
+        var (sender, handler) = Sender();
+        var content = EmailTemplates.BookingsReport(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), [], "https://app.test/s/1");
+
+        await sender.SendReportEmailAsync("owner@example.com", content, "raport.pdf", [0x25], "key-1");
+
+        var attachments = handler.Body.GetProperty("attachments");
+        var logo = attachments[1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(attachments.GetArrayLength(), Is.EqualTo(2));
+            Assert.That(logo.GetProperty("content_id").GetString(), Is.EqualTo(EmailLogo.ContentId));
+            Assert.That(Convert.FromBase64String(logo.GetProperty("content").GetString()!), Is.EqualTo(EmailLogo.Png));
         });
     }
 
