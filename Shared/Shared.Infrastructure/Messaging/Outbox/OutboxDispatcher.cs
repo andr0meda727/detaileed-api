@@ -77,7 +77,11 @@ public sealed class OutboxDispatcher<TContext>(
             try
             {
                 var integrationEvent = message.Deserialize();
-                await bus.Publish(integrationEvent, integrationEvent.GetType(), cancellationToken);
+                // Under the row's id: if the commit below fails, the row is published again as the same message,
+                // so consumers can tell a repeat (the emails' idempotency keys rely on it)
+                var messageId = message.Id;
+                await bus.Publish(integrationEvent, integrationEvent.GetType(),
+                    Pipe.Execute<PublishContext>(context => context.MessageId = messageId), cancellationToken);
                 message.MarkProcessed(clock.GetUtcNow().UtcDateTime);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

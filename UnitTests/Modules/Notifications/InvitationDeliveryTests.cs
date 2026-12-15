@@ -31,6 +31,7 @@ public class InvitationDeliveryTests
         context.Message.Returns(new EmployeeInvited(Guid.NewGuid(), Guid.NewGuid(), "anna@example.com", "Detail Studio",
             "https://app.test/accept-invitation?token=1", new DateTime(2026, 11, 13, 12, 0, 0, DateTimeKind.Utc),
             hasAccount, "Europe/Lisbon"));
+        context.MessageId.Returns(Guid.NewGuid());
         return context;
     }
 
@@ -47,7 +48,7 @@ public class InvitationDeliveryTests
 
         await _auth.Received(1).InviteUserAsync("anna@example.com", "https://app.test/accept-invitation?token=1",
             Arg.Any<CancellationToken>());
-        await _email.DidNotReceiveWithAnyArgs().SendInvitationEmailAsync(default!, default!, default!, default, default!);
+        await _email.DidNotReceiveWithAnyArgs().SendInvitationEmailAsync(default!, default!, default!, default, default!, default!);
     }
 
     [Test]
@@ -57,7 +58,7 @@ public class InvitationDeliveryTests
 
         await _email.Received(1).SendInvitationEmailAsync("anna@example.com", "Detail Studio",
             "https://app.test/accept-invitation?token=1", new DateTime(2026, 11, 13, 12, 0, 0, DateTimeKind.Utc),
-            Arg.Is<TimeZoneInfo>(z => z.Id == "Europe/Lisbon"));
+            Arg.Is<TimeZoneInfo>(z => z.Id == "Europe/Lisbon"), Arg.Any<string>());
         await _auth.DidNotReceiveWithAnyArgs().InviteUserAsync(default!, default!, default);
     }
 
@@ -67,10 +68,11 @@ public class InvitationDeliveryTests
         var context = Substitute.For<ConsumeContext<EmployeeInvited>>();
         context.Message.Returns(new EmployeeInvited(Guid.NewGuid(), Guid.NewGuid(), "anna@example.com", "Detail Studio",
             "https://app.test/accept", DateTime.UtcNow, HasAccount: true));
+        context.MessageId.Returns(Guid.NewGuid());
 
         await new InvitationEmailConsumer(_email).Consume(context);
 
         await _email.Received(1).SendInvitationEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<DateTime>(), Arg.Is<TimeZoneInfo>(z => z.Id == "Europe/Warsaw"));
+            Arg.Any<DateTime>(), Arg.Is<TimeZoneInfo>(z => z.Id == "Europe/Warsaw"), Arg.Any<string>());
     }
 }

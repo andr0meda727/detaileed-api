@@ -79,14 +79,20 @@ public class OutboxDispatcherTests
         var message = await DispatchUntilHandledAsync(id);
 
         Assert.That(message.ProcessedAt, Is.Not.Null);
-        await _bus.Received(1).Publish(integrationEvent, typeof(ClientDetailsChanged), Arg.Any<CancellationToken>());
+        // Published under the row's id, so a repeat after a failed commit is recognisably the same message
+        var publish = _bus.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(IBus.Publish)
+            && Equals(c.GetArguments()[0], integrationEvent));
+        var context = Substitute.For<PublishContext>();
+        await ((IPipe<PublishContext>)publish.GetArguments()[2]!).Send(context);
+        context.Received(1).MessageId = id;
     }
 
     [Test]
     public async Task FailedPublish_IsCountedAndRetriedLater()
     {
         var integrationEvent = new ClientDetailsChanged(Guid.NewGuid(), Guid.NewGuid(), "Awaria", "500600700", null);
-        _bus.Publish(integrationEvent, typeof(ClientDetailsChanged), Arg.Any<CancellationToken>())
+        _bus.Publish(integrationEvent, typeof(ClientDetailsChanged), Arg.Any<IPipe<PublishContext>>(),
+                Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("broker down"));
         var id = await EnqueueAsync(integrationEvent);
 

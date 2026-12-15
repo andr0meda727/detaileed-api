@@ -19,6 +19,19 @@ using Shared.Kernel.Time;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Build-time OpenAPI generation (dotnet-getdocument, see Api.csproj) starts the host to read the endpoints, and the
+// EF tools (dotnet ef migrations ..., the CI migrations check) start it to find the DbContexts. Neither sends
+// anything, so they get placeholders for the settings the modules check at startup.
+var generatingOpenApi = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (generatingOpenApi || Microsoft.EntityFrameworkCore.EF.IsDesignTime)
+{
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["Email:Provider"] = "Smtp",
+        ["Email:Host"] = "localhost"
+    });
+}
+
 // Enums travel as their names ("Interior"), not numbers, so the API stays readable and reordering them is safe
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -71,9 +84,8 @@ builder.Services.AddCors(options =>
 // Fail at startup, not on the first report, if the OS has no time-zone data (Alpine images need tzdata)
 TimeZones.Find(TimeZones.Default);
 
-// Build-time OpenAPI generation (dotnet-getdocument, see Api.csproj) starts the host to read the endpoints.
-// It needs no database, so the bus and the background workers are left out.
-if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
+// The OpenAPI generator needs no database either, so the bus and the background workers are left out
+if (generatingOpenApi)
 {
     builder.Services.RemoveAll<IHostedService>();
 }

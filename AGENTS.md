@@ -155,10 +155,14 @@ A new module gets added to `ModuleBoundaryTests.Modules`, so every rule applies 
   - Each fixture seeds its own studios through `TwoStudiosSeed`, so assert on seeded IDs, not on global counts.
   - API tests use `ApiFactory` with `TestAuthHandler`. Authenticate with `CreateClientFor(userId)`, which sets the `X-Test-User-Id` header.
   - `ApiFactory.Auth` is a `FakeAuthProvider` in place of Supabase; it records invitations instead of sending them.
-  - `ApiFactory.Email` is a `FakeEmailSender` that records emails instead of using SMTP. Endpoints that read the
+  - `ApiFactory.Email` is a `FakeEmailSender` that records emails instead of sending them. Endpoints that read the
     caller's email (reports) need `CreateClientFor(userId, email)`. Bus consumers run asynchronously, so poll with a deadline.
   - Pure logic (domain, validators, email templates, the PDF, consumers with NSubstitute) belongs in `UnitTests`;
     handlers are tested against real Postgres in `IntegrationTests`, not with a mocked DbContext.
+- Email (`docs/email.md`): `Email:Provider` picks Resend's HTTP API (production, key in `Email__ApiKey`) or SMTP to
+  Mailpit (development); the settings are checked at startup. Every `IEmailSender` call takes
+  `EmailIdempotency.Key(context, to)`, so a redelivered message doesn't email anyone twice. Supabase Auth's own emails
+  go through Resend's SMTP, set in the Supabase dashboard; their Polish templates are in `docs/email-templates/`.
 - Profile rows in `identity."user"` come from Supabase's `handle_new_user()` trigger on `auth.users`, not from this code.
   Its SQL names the table, so moving that table must rewrite the function (see `AdoptIdentityTables`).
 - Production (Supabase) is migrated up to date (2026-11-14); new migrations go out as in `docs/database.md`. The Supabase MCP is

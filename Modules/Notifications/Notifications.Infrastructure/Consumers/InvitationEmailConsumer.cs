@@ -17,6 +17,7 @@ public class InvitationEmailConsumer(IEmailSender emailSender) : IConsumer<Emplo
         if (!message.HasAccount) return;
 
         await emailSender.SendInvitationEmailAsync(
-            message.Email, message.StudioName, message.AcceptUrl, message.ExpiresAt, TimeZones.Find(message.StudioTimeZone));
+            message.Email, message.StudioName, message.AcceptUrl, message.ExpiresAt, TimeZones.Find(message.StudioTimeZone),
+            EmailIdempotency.Key(context, message.Email));
     }
 }

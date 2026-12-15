@@ -25,6 +25,7 @@ public class BookingsReportConsumerTests
             .ReturnsForAnyArgs([new BookingReportRow(new DateTime(2026, 10, 3, 8, 0, 0, DateTimeKind.Utc), "Jan", ["Polerowanie"], "Zakończona")]);
         var context = Substitute.For<ConsumeContext<GenerateBookingsReport>>();
         context.Message.Returns(new GenerateBookingsReport(studioId, "owner@example.com", From, To, timeZone));
+        context.MessageId.Returns(Guid.NewGuid());
 
         await new BookingsReportConsumer(source, new BookingsReportPdf(), email, new FakeTimeProvider())
             .Consume(context);
@@ -45,7 +46,8 @@ public class BookingsReportConsumerTests
         await source.Received(1).GetBookingsAsync(studioId,
             new DateTime(2026, 9, 30, 22, 0, 0, DateTimeKind.Utc), new DateTime(2026, 10, 31, 23, 0, 0, DateTimeKind.Utc),
             Arg.Any<CancellationToken>());
-        await email.Received(1).SendReportEmailAsync("owner@example.com", From, To, Arg.Is<byte[]>(pdf => IsPdf(pdf)));
+        await email.Received(1).SendReportEmailAsync("owner@example.com", From, To, Arg.Is<byte[]>(pdf => IsPdf(pdf)),
+            Arg.Any<string>());
     }
 
     [Test]
