@@ -12,7 +12,11 @@ public interface IEmailSender
     Task SendInvitationEmailAsync(
         string to, string studioName, string acceptUrl, DateTime expiresAt, TimeZoneInfo timeZone, string idempotencyKey);
 
-    Task SendReportEmailAsync(string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes, string idempotencyKey);
+    /// <summary>
+    /// Sends a prepared message (<see cref="EmailTemplates.BookingsReport"/>) with the report's PDF attached as
+    /// <paramref name="fileName"/>.
+    /// </summary>
+    Task SendReportEmailAsync(string to, EmailContent content, string fileName, byte[] pdfBytes, string idempotencyKey);
 
     /// <summary>
     /// Sends a prepared message (see <see cref="EmailTemplates"/>).

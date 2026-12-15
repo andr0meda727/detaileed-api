@@ -27,7 +27,8 @@ public class BookingsReportConsumerTests
         context.Message.Returns(new GenerateBookingsReport(studioId, "owner@example.com", From, To, timeZone));
         context.MessageId.Returns(Guid.NewGuid());
 
-        await new BookingsReportConsumer(source, new BookingsReportPdf(), email, new FakeTimeProvider())
+        await new BookingsReportConsumer(source, new BookingsReportPdf(), email, new FakeTimeProvider(),
+                new EmailLinks("https://app.example.com", "https://web.example.com"))
             .Consume(context);
 
         return source;
@@ -46,7 +47,10 @@ public class BookingsReportConsumerTests
         await source.Received(1).GetBookingsAsync(studioId,
             new DateTime(2026, 9, 30, 22, 0, 0, DateTimeKind.Utc), new DateTime(2026, 10, 31, 23, 0, 0, DateTimeKind.Utc),
             Arg.Any<CancellationToken>());
-        await email.Received(1).SendReportEmailAsync("owner@example.com", From, To, Arg.Is<byte[]>(pdf => IsPdf(pdf)),
+        await email.Received(1).SendReportEmailAsync("owner@example.com",
+            Arg.Is<EmailContent>(c => c.Subject == "Raport wizyt 01.10.2026–31.10.2026"
+                && c.Html.Contains($"https://app.example.com/s/{studioId}")),
+            "raport_20261001_20261031.pdf", Arg.Is<byte[]>(pdf => IsPdf(pdf)),
             Arg.Any<string>());
     }
 

@@ -10,7 +10,7 @@ public sealed class FakeEmailSender : IEmailSender
 {
     public ConcurrentBag<(string To, string StudioName, string AcceptUrl)> Invitations { get; } = [];
 
-    public ConcurrentBag<(string To, DateOnly DateFrom, DateOnly DateTo, byte[] Pdf)> Reports { get; } = [];
+    public ConcurrentBag<(string To, EmailContent Content, string FileName, byte[] Pdf)> Reports { get; } = [];
 
     public ConcurrentBag<(string To, EmailContent Content)> Sent { get; } = [];
 
@@ -22,9 +22,10 @@ public sealed class FakeEmailSender : IEmailSender
         return Task.CompletedTask;
     }
 
-    public Task SendReportEmailAsync(string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes, string idempotencyKey)
+    public Task SendReportEmailAsync(
+        string to, EmailContent content, string fileName, byte[] pdfBytes, string idempotencyKey)
     {
-        Reports.Add((to, dateFrom, dateTo, pdfBytes));
+        Reports.Add((to, content, fileName, pdfBytes));
         return Task.CompletedTask;
     }
 

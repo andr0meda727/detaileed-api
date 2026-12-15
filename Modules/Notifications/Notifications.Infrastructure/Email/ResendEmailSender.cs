@@ -33,10 +33,8 @@ public sealed class ResendEmailSender(HttpClient http, EmailSettings settings, I
             idempotencyKey);
 
     public Task SendReportEmailAsync(
-        string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes, string idempotencyKey) =>
-        SendAsync(to, EmailTemplates.BookingsReport(dateFrom, dateTo),
-            [new ResendAttachment(EmailTemplates.ReportFileName(dateFrom, dateTo), Convert.ToBase64String(pdfBytes))],
-            idempotencyKey);
+        string to, EmailContent content, string fileName, byte[] pdfBytes, string idempotencyKey) =>
+        SendAsync(to, content, [new ResendAttachment(fileName, Convert.ToBase64String(pdfBytes))], idempotencyKey);
 
     public Task SendAsync(string to, EmailContent content, string idempotencyKey) =>
         SendAsync(to, content, attachments: null, idempotencyKey);
@@ -44,6 +42,16 @@ public sealed class ResendEmailSender(HttpClient http, EmailSettings settings, I
     private async Task SendAsync(
         string to, EmailContent content, IReadOnlyList<ResendAttachment>? attachments, string idempotencyKey)
     {
+        // The logo goes along as an inline attachment (content_id), shown by the HTML's cid: image
+        if (EmailLogo.IsUsedBy(content.Html))
+        {
+            attachments =
+            [
+                .. attachments ?? [],
+                new ResendAttachment(EmailLogo.FileName, Convert.ToBase64String(EmailLogo.Png), EmailLogo.ContentId)
+            ];
+        }
+
         var email = new ResendEmail(settings.Sender.ToString(), [to], content.Subject, content.Html, attachments);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
@@ -72,5 +80,6 @@ public sealed class ResendEmailSender(HttpClient http, EmailSettings settings, I
     private sealed record ResendEmail(
         string From, IReadOnlyList<string> To, string Subject, string Html, IReadOnlyList<ResendAttachment>? Attachments);
 
-    private sealed record ResendAttachment(string Filename, string Content);
+    /// <param name="ContentId">Set for an inline image, which the HTML shows as <c>cid:</c> plus this id.</param>
+    private sealed record ResendAttachment(string Filename, string Content, string? ContentId = null);
 }

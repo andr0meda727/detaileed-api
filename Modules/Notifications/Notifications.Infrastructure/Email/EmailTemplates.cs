@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
+using Scheduling.Contracts;
 using Shared.Kernel.Time;
 
 namespace Notifications.Infrastructure.Email;
@@ -44,15 +45,85 @@ public static class EmailTemplates
         return new EmailContent($"Zaproszenie do studia {SingleLine(studioName)}", html);
     }
 
-    public static EmailContent BookingsReport(DateOnly dateFrom, DateOnly dateTo) => new(
-        $"Raport wizyt {dateFrom:dd.MM.yyyy}–{dateTo:dd.MM.yyyy}",
-        $"""
-         <p>Cześć,</p>
-         <p>Twój raport wizyt za okres <strong>{dateFrom:dd.MM.yyyy} — {dateTo:dd.MM.yyyy}</strong> jest gotowy.</p>
-         <p>Znajdziesz go w załączniku.</p>
-         """);
+    /// <summary>
+    /// To the person who asked for the report: the period, how many visits it has by status, and the PDF attached.
+    /// </summary>
+    public static EmailContent BookingsReport(
+        DateOnly dateFrom, DateOnly dateTo, IReadOnlyCollection<BookingReportRow> bookings, string dashboardUrl)
+    {
+        var period = $"{dateFrom:dd.MM.yyyy} — {dateTo:dd.MM.yyyy}";
+        var fileName = ReportFileName(dateFrom, dateTo);
 
-    /// <summary>The name of the PDF attached to <see cref="BookingsReport"/>.</summary>
+        var byStatus = bookings
+            .GroupBy(b => b.Status)
+            .Select(g => (Status: g.Key, Count: g.Count()))
+            .OrderByDescending(s => s.Count)
+            .ThenBy(s => s.Status, StringComparer.Ordinal)
+            .ToList();
+
+        var statusRows = string.Join("", byStatus.Select((s, i) => $"""
+            <tr>
+              <td style="padding: 10px 0; {(i == 0 ? "" : $"border-top: 1px solid {Border};")} font-size: 14px; color: {MutedForeground};">{Html(s.Status)}</td>
+              <td align="right" style="padding: 10px 0; {(i == 0 ? "" : $"border-top: 1px solid {Border};")} font-size: 14px; font-weight: 600; color: {Foreground};">{s.Count}</td>
+            </tr>
+            """));
+
+        var breakdown = bookings.Count == 0
+            ? $"""<p style="margin: 12px 0 0; font-size: 14px; color: {MutedForeground};">W tym okresie nie było żadnych wizyt.</p>"""
+            : $"""
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 12px;">
+                {statusRows}
+              </table>
+              """;
+
+        var body = $"""
+            <p style="margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: {Faint};">Raport wizyt</p>
+            <h1 style="margin: 0 0 8px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: {Foreground};">Twój raport jest gotowy</h1>
+            <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: {MutedForeground};">
+              Przygotowaliśmy zestawienie wizyt za okres <strong style="color: {Foreground}; font-weight: 600;">{period}</strong>.
+              Pełna lista jest w załączonym pliku PDF.
+            </p>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="border: 1px solid {Border}; border-radius: 8px; border-collapse: separate;">
+              <tr>
+                <td style="padding: 20px;">
+                  <p style="margin: 0; font-size: 13px; color: {MutedForeground};">Liczba wizyt</p>
+                  <p style="margin: 4px 0 0; font-size: 32px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: {Foreground};">{bookings.Count}</p>
+                  {breakdown}
+                </td>
+              </tr>
+            </table>
+
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="margin-top: 16px; background-color: {Muted}; border-radius: 8px;">
+              <tr>
+                <td style="padding: 14px 16px;">
+                  <p style="margin: 0; font-size: 13px; color: {MutedForeground};">Załącznik</p>
+                  <p style="margin: 2px 0 0; font-family: {MonoFont}; font-size: 13px; color: {Foreground};">{Html(fileName)}</p>
+                </td>
+              </tr>
+            </table>
+
+            <div style="margin-top: 28px;">{PrimaryButton(dashboardUrl, "Otwórz panel")}</div>
+            """;
+
+        return new EmailContent(
+            $"Raport wizyt {dateFrom:dd.MM.yyyy}–{dateTo:dd.MM.yyyy}",
+            Layout(
+                $"Raport wizyt za {period}: {Visits(bookings.Count)}. PDF w załączniku.",
+                body,
+                "Ten raport zamówiono w panelu Detaileed. Wiadomość wysłano automatycznie, nie odpowiadaj na nią."));
+    }
+
+    private static string Visits(int count) => count switch
+    {
+        1 => "1 wizyta",
+        _ when count % 10 is >= 2 and <= 4 && count % 100 is < 12 or > 14 => $"{count} wizyty",
+        _ => $"{count} wizyt"
+    };
+
+    /// <summary>The name of the PDF attached to <see cref="BookingsReport"/>; the email names it too.</summary>
     public static string ReportFileName(DateOnly dateFrom, DateOnly dateTo) =>
         $"raport_{dateFrom:yyyyMMdd}_{dateTo:yyyyMMdd}.pdf";
 
@@ -115,6 +186,74 @@ public static class EmailTemplates
              {Button(bookingsUrl, "Moje rezerwacje")}
              """);
     }
+
+    // The app's Grafit theme (light), copied from the frontend's packages/ui/src/styles/theme.css. Email clients
+    // ignore stylesheets and CSS variables, so every element gets its colours inline.
+    private const string Subtle = "#fafafa";
+    private const string Surface = "#ffffff";
+    private const string Muted = "#f4f4f5";
+    private const string Border = "#e7e7e7";
+    private const string Foreground = "#0a0a0a";
+    private const string MutedForeground = "#525252";
+    private const string Faint = "#666666";
+    private const string Primary = "#0a0a0a";
+    private const string PrimaryForeground = "#ffffff";
+
+    // Geist where the reader has it installed, else the system's sans serif
+    private const string Font = "'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+    private const string MonoFont = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
+    /// <summary>
+    /// The frame of a styled email: the wordmark, a white card holding <paramref name="body"/> and a footer note.
+    /// Tables and inline styles only, the layout email clients (Outlook, Gmail) render reliably.
+    /// <paramref name="preheader"/> is the preview line inboxes show next to the subject.
+    /// </summary>
+    private static string Layout(string preheader, string body, string footer) => $"""
+        <!DOCTYPE html>
+        <html lang="pl">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="color-scheme" content="light">
+          <meta name="supported-color-schemes" content="light">
+          <title>Detaileed</title>
+        </head>
+        <body style="margin: 0; padding: 0; background-color: {Subtle}; font-family: {Font}; -webkit-font-smoothing: antialiased;">
+          <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">{Html(preheader)}</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: {Subtle};">
+            <tr>
+              <td align="center" style="padding: 40px 16px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 560px; font-family: {Font};">
+                  <tr>
+                    <td style="padding: 0 4px 20px;">
+                      <img src="cid:{EmailLogo.ContentId}" width="24" height="24" alt="" style="display: inline-block; vertical-align: middle; border: 0;">
+                      <span style="vertical-align: middle; margin-left: 8px; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; color: {Foreground};">detaileed</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="background-color: {Surface}; border: 1px solid {Border}; border-radius: 8px; padding: 32px;">
+                      {body}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 20px 4px 0; font-size: 12px; line-height: 1.6; color: {Faint};">
+                      {Html(footer)}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+        """;
+
+    // Matches the app's primary button: black fill, white label, 6px corners
+    private static string PrimaryButton(string url, string label) => $"""
+        <a href="{Html(url)}"
+           style="display: inline-block; padding: 10px 18px; background-color: {Primary}; color: {PrimaryForeground};
+                  font-family: {Font}; font-size: 14px; font-weight: 500; text-decoration: none; border-radius: 6px;">{Html(label)}</a>
+        """;
 
     private static string Button(string url, string label) => $"""
         <p><a href="{Html(url)}"
