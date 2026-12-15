@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pl">
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+    <h2>Potwierdź swój adres e-mail</h2>
+    <p>Dziękujemy za założenie konta w Detaileed. Potwierdź, że ten adres należy do Ciebie:</p>
+    <a href="{{ .ConfirmationURL }}"
+       style="display: inline-block; padding: 12px 24px; background-color: #2563eb;
+              color: white; text-decoration: none; border-radius: 6px;">
+        Potwierdź adres e-mail
+    </a>
+    <p style="color: #6b7280; font-size: 14px; margin-top: 24px;">
+        Jeśli przycisk nie działa, skopiuj ten adres do przeglądarki:<br>
+        {{ .ConfirmationURL }}
+    </p>
+    <p style="color: #6b7280; font-size: 12px;">
+        Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość.
+    </p>
+</body>
+</html>
