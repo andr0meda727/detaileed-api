@@ -8,41 +8,34 @@ namespace Notifications.Infrastructure.Email;
 public sealed record EmailContent(string Subject, string Html);
 
 /// <summary>
-/// Subjects and HTML bodies of the app's emails. Anything a user typed (a studio name) is HTML-encoded:
-/// the invitation goes to any address the owner enters, so unencoded markup would let them send links
-/// of their choice from our domain.
+/// Subjects and HTML bodies of the app's emails, all in the dashboard's look (<see cref="Layout"/>). Anything a user
+/// typed (a studio name, a customer's name, a rejection reason) is HTML-encoded: the invitation goes to any address
+/// the owner enters, so unencoded markup would let them send links of their choice from our domain.
 /// </summary>
 public static class EmailTemplates
 {
+    /// <summary>
+    /// To someone an owner invited to the studio's team: a link to accept, valid until <paramref name="expiresAt"/>.
+    /// </summary>
     public static EmailContent Invitation(string studioName, string acceptUrl, DateTime expiresAt, TimeZoneInfo timeZone)
     {
-        var name = Html(studioName);
-        var url = Html(acceptUrl);
         var expires = TimeZones.ToLocal(expiresAt, timeZone);
 
-        var html = $"""
-            <!DOCTYPE html>
-            <html>
-            <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <h2>Zaproszenie do {name}</h2>
-                <p>Zostałeś zaproszony do dołączenia do studia <strong>{name}</strong> w aplikacji Detaileed.</p>
-                <p>Kliknij przycisk poniżej aby zaakceptować zaproszenie:</p>
-                <a href="{url}"
-                   style="display: inline-block; padding: 12px 24px; background-color: #2563eb;
-                          color: white; text-decoration: none; border-radius: 6px;">
-                    Akceptuj zaproszenie
-                </a>
-                <p style="color: #6b7280; font-size: 14px; margin-top: 24px;">
-                    Zaproszenie wygasa: {expires:dd.MM.yyyy HH:mm} ({Html(timeZone.Id)})
-                </p>
-                <p style="color: #6b7280; font-size: 12px;">
-                    Jeśli nie spodziewałeś się tego zaproszenia, możesz zignorować tę wiadomość.
-                </p>
-            </body>
-            </html>
+        var body = $"""
+            {Eyebrow("Zaproszenie do zespołu")}
+            {Heading($"Dołącz do studia {studioName}")}
+            {Paragraph($"Masz zaproszenie do zespołu studia {Strong(studioName)} w Detaileed. Po akceptacji studio pojawi się na Twoim koncie w panelu.")}
+            {Details(("Studio", Html(studioName)), ("Ważne do", When(expires, timeZone)))}
+            {ButtonRow(acceptUrl, "Akceptuj zaproszenie")}
+            {Fallback(acceptUrl)}
             """;
 
-        return new EmailContent($"Zaproszenie do studia {SingleLine(studioName)}", html);
+        return new EmailContent(
+            $"Zaproszenie do studia {SingleLine(studioName)}",
+            Layout(
+                $"{studioName} zaprasza Cię do zespołu w Detaileed.",
+                body,
+                "Jeśli nie spodziewasz się tego zaproszenia, zignoruj tę wiadomość. Bez akceptacji nic się nie zmieni."));
     }
 
     /// <summary>
@@ -63,8 +56,8 @@ public static class EmailTemplates
 
         var statusRows = string.Join("", byStatus.Select((s, i) => $"""
             <tr>
-              <td style="padding: 10px 0; {(i == 0 ? "" : $"border-top: 1px solid {Border};")} font-size: 14px; color: {MutedForeground};">{Html(s.Status)}</td>
-              <td align="right" style="padding: 10px 0; {(i == 0 ? "" : $"border-top: 1px solid {Border};")} font-size: 14px; font-weight: 600; color: {Foreground};">{s.Count}</td>
+              <td style="padding: 10px 0; {RowDivider(i)} font-size: 14px; color: {MutedForeground};">{Html(s.Status)}</td>
+              <td align="right" style="padding: 10px 0; {RowDivider(i)} font-size: 14px; font-weight: 600; color: {Foreground};">{s.Count}</td>
             </tr>
             """));
 
@@ -77,12 +70,9 @@ public static class EmailTemplates
               """;
 
         var body = $"""
-            <p style="margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: {Faint};">Raport wizyt</p>
-            <h1 style="margin: 0 0 8px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: {Foreground};">Twój raport jest gotowy</h1>
-            <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: {MutedForeground};">
-              Przygotowaliśmy zestawienie wizyt za okres <strong style="color: {Foreground}; font-weight: 600;">{period}</strong>.
-              Pełna lista jest w załączonym pliku PDF.
-            </p>
+            {Eyebrow("Raport wizyt")}
+            {Heading("Twój raport jest gotowy")}
+            {Paragraph($"Przygotowaliśmy zestawienie wizyt za okres {Strong(period)}. Pełna lista jest w załączonym pliku PDF.")}
 
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
                    style="border: 1px solid {Border}; border-radius: 8px; border-collapse: separate;">
@@ -105,7 +95,7 @@ public static class EmailTemplates
               </tr>
             </table>
 
-            <div style="margin-top: 28px;">{PrimaryButton(dashboardUrl, "Otwórz panel")}</div>
+            {ButtonRow(dashboardUrl, "Otwórz panel")}
             """;
 
         return new EmailContent(
@@ -135,18 +125,27 @@ public static class EmailTemplates
         DateTime preferredAtUtc, TimeZoneInfo timeZone, string requestUrl)
     {
         var when = TimeZones.ToLocal(preferredAtUtc, timeZone);
-        var list = string.Join("", services.Select(s => $"<li>{Html(s)}</li>"));
+        var serviceList = services.Count == 0 ? "—" : string.Join("<br>", services.Select(Html));
+
+        var body = $"""
+            {Eyebrow("Nowa prośba o rezerwację")}
+            {Heading($"{customerName} prosi o wizytę")}
+            {Paragraph("Klient czeka na odpowiedź. Zaakceptuj albo odrzuć prośbę w panelu Detaileed.")}
+            {Details(
+                ("Klient", Html(customerName)),
+                ("Telefon", Html(customerPhone)),
+                ("Termin", When(when, timeZone)),
+                ("Pojazd", Html(licensePlate)),
+                ("Usługi", serviceList))}
+            {ButtonRow(requestUrl, "Zobacz prośbę")}
+            """;
 
         return new EmailContent(
             $"Nowa prośba o rezerwację: {SingleLine(customerName)}, {when:dd.MM.yyyy HH:mm}",
-            $"""
-             <p>Klient <strong>{Html(customerName)}</strong> (tel. {Html(customerPhone)})
-             prosi o wizytę <strong>{when:dd.MM.yyyy HH:mm}</strong> ({Html(timeZone.Id)})
-             dla pojazdu {Html(licensePlate)}.</p>
-             <ul>{list}</ul>
-             <p>Zaakceptuj albo odrzuć prośbę w panelu Detaileed:</p>
-             {Button(requestUrl, "Zobacz prośbę")}
-             """);
+            Layout(
+                $"{customerName} prosi o wizytę {when:dd.MM.yyyy HH:mm} dla pojazdu {licensePlate}.",
+                body,
+                "Dostajesz tę wiadomość jako właściciel studia w Detaileed. Wysłano ją automatycznie, nie odpowiadaj na nią."));
     }
 
     /// <summary>
@@ -157,15 +156,20 @@ public static class EmailTemplates
     {
         var when = TimeZones.ToLocal(scheduledAtUtc, timeZone);
 
+        var body = $"""
+            {Eyebrow("Rezerwacja potwierdzona")}
+            {Heading("Twoja wizyta jest potwierdzona")}
+            {Paragraph($"Cześć {Html(customerName)}, studio {Strong(studioName)} przyjęło Twoją rezerwację. Szczegóły znajdziesz w historii rezerwacji na swoim koncie.")}
+            {Details(("Studio", Html(studioName)), ("Termin", When(when, timeZone)))}
+            {ButtonRow(bookingsUrl, "Moje rezerwacje")}
+            """;
+
         return new EmailContent(
             $"{SingleLine(studioName)} potwierdza wizytę {when:dd.MM.yyyy HH:mm}",
-            $"""
-             <p>Cześć {Html(customerName)},</p>
-             <p>Studio <strong>{Html(studioName)}</strong> przyjęło Twoją rezerwację na
-             <strong>{when:dd.MM.yyyy HH:mm}</strong> ({Html(timeZone.Id)}).</p>
-             <p>Szczegóły znajdziesz w historii rezerwacji na swoim koncie.</p>
-             {Button(bookingsUrl, "Moje rezerwacje")}
-             """);
+            Layout(
+                $"{studioName} czeka na Ciebie {when:dd.MM.yyyy} o {when:HH:mm}.",
+                body,
+                "Wiadomość wysłano automatycznie z Detaileed, nie odpowiadaj na nią. Z pytaniami o wizytę zwróć się do studia."));
     }
 
     /// <summary>
@@ -174,17 +178,23 @@ public static class EmailTemplates
     public static EmailContent BookingRequestRejected(
         string customerName, string studioName, string? reason, string bookingsUrl)
     {
-        var why = reason == null ? "" : $"<p>Powód: {Html(reason)}</p>";
+        var why = reason == null ? "" : Note("Powód", reason);
+
+        var body = $"""
+            {Eyebrow("Prośba o rezerwację")}
+            {Heading("Studio nie może przyjąć tej wizyty")}
+            {Paragraph($"Cześć {Html(customerName)}, niestety studio {Strong(studioName)} nie może przyjąć Twojej prośby o rezerwację.")}
+            {why}
+            {Paragraph("Możesz wybrać inny termin albo inne studio na mapie.")}
+            {ButtonRow(bookingsUrl, "Moje rezerwacje")}
+            """;
 
         return new EmailContent(
             $"{SingleLine(studioName)} nie może przyjąć Twojej rezerwacji",
-            $"""
-             <p>Cześć {Html(customerName)},</p>
-             <p>Niestety studio <strong>{Html(studioName)}</strong> nie może przyjąć Twojej prośby o rezerwację.</p>
-             {why}
-             <p>Możesz wybrać inny termin albo inne studio na mapie.</p>
-             {Button(bookingsUrl, "Moje rezerwacje")}
-             """);
+            Layout(
+                $"{studioName} nie może przyjąć Twojej prośby o rezerwację.",
+                body,
+                "Wiadomość wysłano automatycznie z Detaileed, nie odpowiadaj na nią."));
     }
 
     // The app's Grafit theme (light), copied from the frontend's packages/ui/src/styles/theme.css. Email clients
@@ -255,10 +265,76 @@ public static class EmailTemplates
                   font-family: {Font}; font-size: 14px; font-weight: 500; text-decoration: none; border-radius: 6px;">{Html(label)}</a>
         """;
 
-    private static string Button(string url, string label) => $"""
-        <p><a href="{Html(url)}"
-              style="display: inline-block; padding: 12px 24px; background-color: #2563eb;
-                     color: white; text-decoration: none; border-radius: 6px;">{Html(label)}</a></p>
+    // The blocks emails are built from. Each takes plain text and encodes it, unless its parameter says it takes HTML.
+
+    // The small grey label above the heading
+    private static string Eyebrow(string text) =>
+        $"""<p style="margin: 0 0 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: {Faint};">{Html(text)}</p>""";
+
+    private static string Heading(string text) =>
+        $"""<h1 style="margin: 0 0 8px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: {Foreground};">{Html(text)}</h1>""";
+
+    /// <param name="html">Markup: encode what a user typed (<see cref="Html"/>, <see cref="Strong"/>).</param>
+    private static string Paragraph(string html) =>
+        $"""<p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: {MutedForeground};">{html}</p>""";
+
+    private static string Strong(string text) =>
+        $"""<strong style="color: {Foreground}; font-weight: 600;">{Html(text)}</strong>""";
+
+    /// <summary>A card of label and value rows, like the dashboard's detail panels.</summary>
+    /// <param name="rows">Values are markup: encode what a user typed.</param>
+    private static string Details(params (string Label, string ValueHtml)[] rows)
+    {
+        var cells = string.Join("", rows.Select((row, i) => $"""
+            <tr>
+              <td valign="top" width="110" style="padding: 12px 0; {RowDivider(i)} font-size: 13px; line-height: 1.5; color: {MutedForeground};">{Html(row.Label)}</td>
+              <td valign="top" style="padding: 12px 0; {RowDivider(i)} font-size: 14px; line-height: 1.5; font-weight: 500; color: {Foreground};">{row.ValueHtml}</td>
+            </tr>
+            """));
+
+        return $"""
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                   style="border: 1px solid {Border}; border-radius: 8px; border-collapse: separate;">
+              <tr>
+                <td style="padding: 4px 20px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    {cells}
+                  </table>
+                </td>
+              </tr>
+            </table>
+            """;
+    }
+
+    // A line between rows of a card, above every row but the first
+    private static string RowDivider(int index) => index == 0 ? "" : $"border-top: 1px solid {Border};";
+
+    /// <summary>A grey box quoting what someone wrote, e.g. a rejection reason.</summary>
+    private static string Note(string label, string text) => $"""
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+               style="margin: 0 0 24px; background-color: {Muted}; border-radius: 8px;">
+          <tr>
+            <td style="padding: 14px 16px;">
+              <p style="margin: 0; font-size: 13px; color: {MutedForeground};">{Html(label)}</p>
+              <p style="margin: 2px 0 0; font-size: 14px; line-height: 1.6; color: {Foreground}; white-space: pre-line;">{Html(text)}</p>
+            </td>
+          </tr>
+        </table>
+        """;
+
+    // A moment in the studio's zone, which it names (a reader may be elsewhere)
+    private static string When(DateTime local, TimeZoneInfo timeZone) =>
+        $"""{local:dd.MM.yyyy HH:mm} <span style="font-weight: 400; color: {Faint};">({Html(timeZone.Id)})</span>""";
+
+    private static string ButtonRow(string url, string label) =>
+        $"""<div style="margin-top: 24px;">{PrimaryButton(url, label)}</div>""";
+
+    // The link spelled out, for clients that block the button or for copying to another device
+    private static string Fallback(string url) => $"""
+        <p style="margin: 20px 0 0; font-size: 12px; line-height: 1.6; color: {Faint};">
+          Jeśli przycisk nie działa, skopiuj ten adres do przeglądarki:<br>
+          <a href="{Html(url)}" style="color: {MutedForeground}; word-break: break-all;">{Html(url)}</a>
+        </p>
         """;
 
     // Escapes what matters in HTML (<, >, &, quotes) but keeps Polish letters readable, unlike WebUtility.HtmlEncode

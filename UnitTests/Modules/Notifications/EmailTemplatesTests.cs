@@ -17,10 +17,11 @@ public class EmailTemplatesTests
         var email = EmailTemplates.Invitation("Detail Studio", AcceptUrl, Expires, Warsaw);
 
         Assert.That(email.Subject, Is.EqualTo("Zaproszenie do studia Detail Studio"));
-        Assert.That(email.Html, Does.Contain("<strong>Detail Studio</strong>"));
+        Assert.That(email.Html, Does.Contain("Detail Studio</strong>"));
         Assert.That(email.Html, Does.Contain("href=\"https://app.test/accept-invitation?token=abc&amp;x=1\""));
         // 14:30 UTC is 15:30 in Warsaw in November
-        Assert.That(email.Html, Does.Contain("13.11.2026 15:30 (Europe/Warsaw)"));
+        Assert.That(email.Html, Does.Contain("13.11.2026 15:30"));
+        Assert.That(email.Html, Does.Contain("(Europe/Warsaw)"));
     }
 
     [Test]
@@ -100,5 +101,24 @@ public class EmailTemplatesTests
         Assert.That(email.Html, Does.Contain($"src=\"cid:{EmailLogo.ContentId}\""));
         Assert.That(EmailLogo.IsUsedBy(email.Html), Is.True);
         Assert.That(EmailLogo.Png.Take(4), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47 }), "a PNG file");
+    }
+
+    // Every email shares the layout, so the senders attach the logo to each of them
+    private static IEnumerable<TestCaseData> AllEmails()
+    {
+        var at = new DateTime(2026, 11, 20, 8, 0, 0, DateTimeKind.Utc);
+        yield return new TestCaseData(EmailTemplates.Invitation("Studio", AcceptUrl, Expires, Warsaw)).SetName("Invitation");
+        yield return new TestCaseData(EmailTemplates.BookingsReport(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31), [], "https://app.test/s/1")).SetName("BookingsReport");
+        yield return new TestCaseData(EmailTemplates.BookingRequestReceived("Anna", "500600700", "KR 1", ["Mycie"], at, Warsaw, "https://app.test/r")).SetName("BookingRequestReceived");
+        yield return new TestCaseData(EmailTemplates.BookingRequestAccepted("Anna", "Studio", at, Warsaw, "https://web.test/b")).SetName("BookingRequestAccepted");
+        yield return new TestCaseData(EmailTemplates.BookingRequestRejected("Anna", "Studio", "Brak terminów", "https://web.test/b")).SetName("BookingRequestRejected");
+    }
+
+    [TestCaseSource(nameof(AllEmails))]
+    public void Email_UsesTheLayoutWithTheLogo(EmailContent email)
+    {
+        Assert.That(email.Html, Does.StartWith("<!DOCTYPE html>"));
+        Assert.That(EmailLogo.IsUsedBy(email.Html), Is.True);
+        Assert.That(email.Html, Does.Not.Contain("#2563eb"), "the old blue button");
     }
 }

@@ -44,8 +44,26 @@ public class BookingRequestEmailTests
 
         Assert.That(email.Subject, Does.Contain("20.11.2026 09:00"));
         Assert.That(email.Html, Does.Contain("&lt;b&gt;Anna&lt;/b&gt;"));
-        Assert.That(email.Html, Does.Contain("<li>Mycie &amp; wosk</li>"));
+        Assert.That(email.Html, Does.Contain("Mycie &amp; wosk"));
         Assert.That(email.Html, Does.Not.Contain("<b>Anna</b>"));
+    }
+
+    [Test]
+    public void Rejected_EncodesTheReason()
+    {
+        var email = EmailTemplates.BookingRequestRejected("Anna", "Studio", "<a href=\"https://evil.test\">x</a>", "https://web.test/b");
+
+        Assert.That(email.Html, Does.Not.Contain("<a href=\"https://evil.test\""));
+    }
+
+    [Test]
+    public void Accepted_ShowsTheStudioAndTheLocalTime()
+    {
+        var email = EmailTemplates.BookingRequestAccepted("Anna", "Detail & Co", AtUtc, Warsaw, "https://web.test/b");
+
+        Assert.That(email.Html, Does.Contain("Detail &amp; Co"));
+        Assert.That(email.Html, Does.Contain("20.11.2026 09:00"));
+        Assert.That(email.Html, Does.Contain("(Europe/Warsaw)"));
     }
 
     [Test]
