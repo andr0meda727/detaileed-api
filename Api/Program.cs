@@ -19,10 +19,11 @@ using Shared.Kernel.Time;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Build-time OpenAPI generation (dotnet-getdocument, see Api.csproj) starts the host to read the endpoints.
-// It sends nothing, so it gets placeholders for the settings the modules check at startup.
+// Build-time OpenAPI generation (dotnet-getdocument, see Api.csproj) starts the host to read the endpoints, and the
+// EF tools (dotnet ef migrations ..., the CI migrations check) start it to find the DbContexts. Neither sends
+// anything, so they get placeholders for the settings the modules check at startup.
 var generatingOpenApi = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
-if (generatingOpenApi)
+if (generatingOpenApi || Microsoft.EntityFrameworkCore.EF.IsDesignTime)
 {
     builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
     {
