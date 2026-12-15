@@ -32,6 +32,7 @@ public class BookingRequestEmailTests
     {
         var context = Substitute.For<ConsumeContext<T>>();
         context.Message.Returns(message);
+        context.MessageId.Returns(Guid.NewGuid());
         return context;
     }
 
@@ -63,8 +64,8 @@ public class BookingRequestEmailTests
 
         // The trailing slash of the base URL isn't doubled
         await _email.Received(1).SendAsync("a@studio.pl", Arg.Is<EmailContent>(c => c.Subject.Contains("09:00")
-            && c.Html.Contains($"href=\"https://app.test/s/{_studioId}/requests?id={requestId}\"")));
-        await _email.Received(1).SendAsync("b@studio.pl", Arg.Any<EmailContent>());
+            && c.Html.Contains($"href=\"https://app.test/s/{_studioId}/requests?id={requestId}\"")), Arg.Any<string>());
+        await _email.Received(1).SendAsync("b@studio.pl", Arg.Any<EmailContent>(), Arg.Any<string>());
     }
 
     [Test]
@@ -79,9 +80,9 @@ public class BookingRequestEmailTests
 
         await _email.Received(1).SendAsync("anna@example.com",
             Arg.Is<EmailContent>(c => c.Subject.Contains("potwierdza") && c.Html.Contains("20.11.2026 09:00")
-                && c.Html.Contains("href=\"https://web.test/account/bookings\"")));
+                && c.Html.Contains("href=\"https://web.test/account/bookings\"")), Arg.Any<string>());
         await _email.Received(1).SendAsync("anna@example.com",
             Arg.Is<EmailContent>(c => c.Subject.Contains("nie może") && c.Html.Contains("Brak terminów")
-                && c.Html.Contains("href=\"https://web.test/account/bookings\"")));
+                && c.Html.Contains("href=\"https://web.test/account/bookings\"")), Arg.Any<string>());
     }
 }

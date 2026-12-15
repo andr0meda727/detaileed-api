@@ -8,8 +8,9 @@ namespace Notifications.Infrastructure.Consumers;
 
 /// <summary>
 /// Emails about online booking requests: the studio's owners hear about a new request, and the customer hears how
-/// the studio answered. Times are shown in the studio's time zone. Delivery is at least once, so a rare duplicate
-/// email is possible; nothing else is changed here. Each email links to the request (staff) or the customer's bookings.
+/// the studio answered. Times are shown in the studio's time zone. Delivery is at least once; each email's idempotency
+/// key (message and recipient) keeps a repeat from sending it twice. Each email links to the request (staff) or the
+/// customer's bookings.
 /// </summary>
 public class BookingRequestEmailConsumer(IEmailSender emailSender, IStudioDirectory studios, EmailLinks links)
     : IConsumer<BookingRequestSubmitted>, IConsumer<BookingRequestDecided>
@@ -24,7 +25,7 @@ public class BookingRequestEmailConsumer(IEmailSender emailSender, IStudioDirect
 
         foreach (var owner in await studios.GetOwnerEmailsAsync(message.StudioId, context.CancellationToken))
         {
-            await emailSender.SendAsync(owner, content);
+            await emailSender.SendAsync(owner, content, EmailIdempotency.Key(context, owner));
         }
     }
 
@@ -45,6 +46,7 @@ public class BookingRequestEmailConsumer(IEmailSender emailSender, IStudioDirect
                 message.CustomerName, message.StudioName, message.RejectionReason, links.CustomerBookings());
         }
 
-        await emailSender.SendAsync(message.CustomerEmail, content);
+        await emailSender.SendAsync(
+            message.CustomerEmail, content, EmailIdempotency.Key(context, message.CustomerEmail));
     }
 }

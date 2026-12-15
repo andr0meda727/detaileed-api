@@ -1,17 +1,25 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace Notifications.Infrastructure.Email;
 
 /// <summary>
 /// Sends the app's emails through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email).
 /// A refused email throws, so the consumer's message is retried and, failing that, lands in the error queue.
+/// Resend keeps idempotency keys for 24 hours and sends one email per key.
 /// </summary>
-public sealed class ResendEmailSender(HttpClient http, EmailSettings settings) : IEmailSender
+public sealed class ResendEmailSender(HttpClient http, EmailSettings settings, ILogger<ResendEmailSender> logger)
+    : IEmailSender
 {
     public const string Endpoint = "https://api.resend.com/emails";
+
+    // 409 when the key was already used with a different body: an email went out for it, e.g. a report whose
+    // retried PDF shows a later generation time. Not to be confused with concurrent_idempotent_requests (retry).
+    private const string AlreadySent = "invalid_idempotent_request";
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -19,22 +27,28 @@ public sealed class ResendEmailSender(HttpClient http, EmailSettings settings) :
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public Task SendInvitationEmailAsync(
-        string to, string studioName, string acceptUrl, DateTime expiresAt, TimeZoneInfo timeZone) =>
-        SendAsync(to, EmailTemplates.Invitation(studioName, acceptUrl, expiresAt, timeZone), attachments: null);
+    public Task SendInvitationEmailAsync(string to, string studioName, string acceptUrl, DateTime expiresAt,
+        TimeZoneInfo timeZone, string idempotencyKey) =>
+        SendAsync(to, EmailTemplates.Invitation(studioName, acceptUrl, expiresAt, timeZone), attachments: null,
+            idempotencyKey);
 
-    public Task SendReportEmailAsync(string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes) =>
+    public Task SendReportEmailAsync(
+        string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes, string idempotencyKey) =>
         SendAsync(to, EmailTemplates.BookingsReport(dateFrom, dateTo),
-            [new ResendAttachment(EmailTemplates.ReportFileName(dateFrom, dateTo), Convert.ToBase64String(pdfBytes))]);
+            [new ResendAttachment(EmailTemplates.ReportFileName(dateFrom, dateTo), Convert.ToBase64String(pdfBytes))],
+            idempotencyKey);
 
-    public Task SendAsync(string to, EmailContent content) => SendAsync(to, content, attachments: null);
+    public Task SendAsync(string to, EmailContent content, string idempotencyKey) =>
+        SendAsync(to, content, attachments: null, idempotencyKey);
 
-    private async Task SendAsync(string to, EmailContent content, IReadOnlyList<ResendAttachment>? attachments)
+    private async Task SendAsync(
+        string to, EmailContent content, IReadOnlyList<ResendAttachment>? attachments, string idempotencyKey)
     {
         var email = new ResendEmail(settings.Sender.ToString(), [to], content.Subject, content.Html, attachments);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
         request.Content = JsonContent.Create(email, options: Json);
 
         using var response = await http.SendAsync(request);
@@ -42,6 +56,12 @@ public sealed class ResendEmailSender(HttpClient http, EmailSettings settings) :
 
         // Resend explains the refusal in the body, e.g. an unverified domain or the rate limit
         var reason = await response.Content.ReadAsStringAsync();
+        if (response.StatusCode == HttpStatusCode.Conflict && reason.Contains(AlreadySent))
+        {
+            logger.LogInformation("Email {IdempotencyKey} was already sent; skipping it", idempotencyKey);
+            return;
+        }
+
         throw new HttpRequestException(
             $"Resend refused the email ({(int)response.StatusCode}): {Truncate(reason, 500)}",
             inner: null, response.StatusCode);

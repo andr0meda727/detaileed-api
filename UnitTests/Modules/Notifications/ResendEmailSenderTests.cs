@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.Json;
+using MassTransit;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Notifications.Infrastructure.Email;
+using NSubstitute;
 
 namespace Unit.Modules.Notifications;
 
@@ -30,7 +33,7 @@ public class ResendEmailSenderTests
         string body = "{\"id\":\"1\"}")
     {
         var handler = new RecordingHandler(status, body);
-        return (new ResendEmailSender(new HttpClient(handler), Settings), handler);
+        return (new ResendEmailSender(new HttpClient(handler), Settings, NullLogger<ResendEmailSender>.Instance), handler);
     }
 
     [Test]
@@ -38,13 +41,14 @@ public class ResendEmailSenderTests
     {
         var (sender, handler) = Sender();
 
-        await sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>"));
+        await sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>"), "key-1");
 
         Assert.Multiple(() =>
         {
             Assert.That(handler.Request!.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(handler.Request.RequestUri, Is.EqualTo(new Uri(ResendEmailSender.Endpoint)));
             Assert.That(handler.Request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer re_test"));
+            Assert.That(handler.Request.Headers.GetValues("Idempotency-Key"), Is.EqualTo(new[] { "key-1" }));
             Assert.That(handler.Body.GetProperty("from").GetString(), Is.EqualTo("\"Detaileed\" <noreply@detaileed.com>"));
             Assert.That(handler.Body.GetProperty("to")[0].GetString(), Is.EqualTo("anna@example.com"));
             Assert.That(handler.Body.GetProperty("subject").GetString(), Is.EqualTo("Temat"));
@@ -59,7 +63,7 @@ public class ResendEmailSenderTests
         var (sender, handler) = Sender();
         byte[] pdf = [0x25, 0x50, 0x44, 0x46];
 
-        await sender.SendReportEmailAsync("owner@example.com", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), pdf);
+        await sender.SendReportEmailAsync("owner@example.com", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), pdf, "key-1");
 
         var attachment = handler.Body.GetProperty("attachments")[0];
         Assert.Multiple(() =>
@@ -75,11 +79,61 @@ public class ResendEmailSenderTests
         var (sender, _) = Sender(HttpStatusCode.Forbidden, "{\"message\":\"The detaileed.com domain is not verified.\"}");
 
         var error = Assert.ThrowsAsync<HttpRequestException>(() =>
-            sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>")));
+            sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>"), "key-1"));
 
         Assert.That(error!.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(error.Message, Does.Contain("not verified"));
     }
+
+    [Test]
+    public void SendAsync_KeyAlreadyUsedForAnotherBody_CountsAsSent()
+    {
+        // e.g. a retried report whose PDF shows a later generation time: the first one was delivered
+        var (sender, _) = Sender(HttpStatusCode.Conflict, "{\"name\":\"invalid_idempotent_request\"}");
+
+        Assert.That(() => sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>"), "key-1"),
+            Throws.Nothing);
+    }
+
+    [Test]
+    public void SendAsync_KeyStillInProgress_Throws()
+    {
+        // The first attempt hasn't finished; throwing lets the message retry later
+        var (sender, _) = Sender(HttpStatusCode.Conflict, "{\"name\":\"concurrent_idempotent_requests\"}");
+
+        Assert.That(() => sender.SendAsync("anna@example.com", new EmailContent("Temat", "<p>Treść</p>"), "key-1"),
+            Throws.TypeOf<HttpRequestException>());
+    }
+}
+
+[TestFixture]
+public class EmailIdempotencyTests
+{
+    private static ConsumeContext WithMessageId(Guid id)
+    {
+        var context = Substitute.For<ConsumeContext>();
+        context.MessageId.Returns(id);
+        return context;
+    }
+
+    [Test]
+    public void Key_IsStablePerMessageAndRecipient()
+    {
+        var message = WithMessageId(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(EmailIdempotency.Key(message, "a@studio.pl"), Is.EqualTo(EmailIdempotency.Key(message, " A@Studio.pl")));
+            Assert.That(EmailIdempotency.Key(message, "a@studio.pl"), Is.Not.EqualTo(EmailIdempotency.Key(message, "b@studio.pl")));
+            Assert.That(EmailIdempotency.Key(message, "a@studio.pl"),
+                Is.Not.EqualTo(EmailIdempotency.Key(WithMessageId(Guid.NewGuid()), "a@studio.pl")));
+        });
+    }
+
+    [Test]
+    public void Key_FitsResendsLimitForTheLongestAddress() =>
+        Assert.That(EmailIdempotency.Key(WithMessageId(Guid.NewGuid()), new string('a', 64) + "@" + new string('b', 189)),
+            Has.Length.LessThanOrEqualTo(256));
 }
 
 [TestFixture]

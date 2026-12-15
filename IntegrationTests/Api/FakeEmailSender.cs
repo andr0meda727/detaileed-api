@@ -15,19 +15,20 @@ public sealed class FakeEmailSender : IEmailSender
     public ConcurrentBag<(string To, EmailContent Content)> Sent { get; } = [];
 
     public Task SendInvitationEmailAsync(
-        string to, string studioName, string acceptUrl, DateTime expiresAt, TimeZoneInfo timeZone)
+        string to, string studioName, string acceptUrl, DateTime expiresAt, TimeZoneInfo timeZone,
+        string idempotencyKey)
     {
         Invitations.Add((to, studioName, acceptUrl));
         return Task.CompletedTask;
     }
 
-    public Task SendReportEmailAsync(string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes)
+    public Task SendReportEmailAsync(string to, DateOnly dateFrom, DateOnly dateTo, byte[] pdfBytes, string idempotencyKey)
     {
         Reports.Add((to, dateFrom, dateTo, pdfBytes));
         return Task.CompletedTask;
     }
 
-    public Task SendAsync(string to, EmailContent content)
+    public Task SendAsync(string to, EmailContent content, string idempotencyKey)
     {
         Sent.Add((to, content));
         return Task.CompletedTask;

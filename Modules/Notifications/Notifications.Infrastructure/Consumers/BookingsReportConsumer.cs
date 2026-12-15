@@ -27,7 +27,8 @@ public class BookingsReportConsumer(
 
         var pdf = reportPdf.Render(bookings, message.DateFrom, message.DateTo, zone, clock.GetUtcNow().UtcDateTime);
 
-        await emailSender.SendReportEmailAsync(message.RequestedByEmail, message.DateFrom, message.DateTo, pdf);
+        await emailSender.SendReportEmailAsync(message.RequestedByEmail, message.DateFrom, message.DateTo, pdf,
+            EmailIdempotency.Key(context, message.RequestedByEmail));
     }
 }
 
